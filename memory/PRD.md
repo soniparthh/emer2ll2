@@ -1,0 +1,37 @@
+# LegalLens — Product Requirements & Progress
+
+## Original Problem Statement
+Build LegalLens (unified legal-tech ecosystem) Phase 1 per master spec. Stack: vanilla HTML/CSS/JS frontend, Node/Express REST backend (JSON), Supabase (Postgres + Auth + Storage) with RLS default-deny on every table. Scope for this phase ONLY:
+1. Landing page (hero, module cards, about, FAQ, CTA, footer)
+2. Full auth (register/login/logout/forgot/reset) per exact field + password rules
+3. First-time profile setup with dynamic role fields for 4 identities (General Public, Law Student, Lawyer, Organization), Bar Council prefix auto-fill for Lawyers, CIN/LLPIN/GSTIN switch for Orgs
+4. Shared role-aware dashboard + settings
+5. Professional verification workflow (Draft→Pending→Under Review→Approved/Rejected/Resubmission; Revoked admin-only). Unverified users keep full access except the badge.
+6. Full LegalLearn: categories, browsing, detail, enrollment (Free/Open vs Restricted), lessons (video/notes/resources), progress, quizzes, auto certificates, ratings, Library (read-side + SuperAdmin upload placeholder), Instructor Studio (application + course/lesson/quiz management).
+Seed realistic data across every role/entity. NOT in scope: LegalConnect, LegalEyes, LegalDesk, SuperAdmin dashboard, AI/Gemini.
+
+## Architecture
+- Backend: Node/Express, `/app/backend`, port 8001, routes under `/api/v1` (+ `/api` alias). supabase-js: service_role client (admin/seed/superadmin), anon client (sign-in), per-JWT client available. Verifies Supabase JWT in middleware; enforces role/profile/ownership server-side.
+- Frontend: vanilla JS SPA (hash router), `/app/frontend/public`, static Node server on 3000. Calls relative `/api/v1`.
+- DB: Supabase Postgres, RLS enabled + FORCE + default-deny on all 22 tables; helper fns is_superadmin(), owns_course(). Storage buckets: avatars, verification-docs, resumes, course-content, library-books.
+- Design: premium green/black/gold "Lady Justice" theme (user-specified). Cormorant Garamond + Manrope. Module accent colors.
+
+## Role/Permission Model
+Identity (locked, chosen at profile setup) → dynamic profile fields only. Permission layers stack: Instructor (apply, admin-approved), Verified (superadmin-gated badge), SuperAdmin (DB flag). Unverified lawyers/orgs keep full access minus badge. Verification/instructor state transitions beyond draft/pending are server-controlled + audited; frontend can never set Approved.
+
+## Implemented (2026-08-22)
+- ✅ Landing, auth (register/login/logout/forgot[demo-link]/reset), password policy + strength meter
+- ✅ Profile setup (4 identities, Bar Council prefix auto-fill, CIN/LLPIN/GSTIN dynamic validation), multi-select chips
+- ✅ Dashboard (role-aware stats + continue learning), Settings (edit, avatar upload, delete account), Notifications
+- ✅ Verification workflow (submit/draft/resubmit, state-machine display, history, admin review endpoint)
+- ✅ LegalLearn: categories, browse+filter+search, detail, enroll (free_open vs restricted), lesson viewer (YouTube/mp4/notes/resources), progress, quizzes (grading, retake), auto certificate, ratings/reviews
+- ✅ Library (browse/detail + SuperAdmin add-book), Instructor Studio (application w/ prefill + 200-word + resume, course/lesson/quiz CRUD, publish)
+- ✅ Back-navigation arrow on in-app pages
+- ✅ Seed: 8 users (all identities incl superadmin, verified/pending, approved instructor), 5 courses w/ lessons+quizzes, 6 library books, enrollments/cert/ratings/notifications
+- ✅ Backend verified via curl; RLS default-deny confirmed (anon reads 0 rows)
+
+## Backlog / Next
+- P1: SuperAdmin dashboard (verification & instructor review UI, library uploads)
+- P1: Real email (SMTP) for password reset instead of demo link
+- P2: LegalConnect, LegalEyes, LegalDesk modules
+- P2: Certificate PDF export + public verify page

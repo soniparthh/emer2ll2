@@ -1,0 +1,17 @@
+{
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "frontend/node_modules/**",
+    "backend/node_modules/**"
+  ],
+  "env": {
+    "browser": true,
+    "node": true,
+    "es2022": true
+  },
+  "globals": {
+    "LL": "writable",
+    "lucide": "readonly"
+  },
+  "rules": {}
+}
