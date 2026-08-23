@@ -15,10 +15,13 @@ const cert = require('../controllers/certificateController');
 const library = require('../controllers/libraryController');
 const inst = require('../controllers/instructorController');
 const shared = require('../controllers/sharedController');
+const pub = require('../controllers/publicController');
+const adminC = require('../controllers/adminController');
 
 // ---------- Public ----------
 router.get('/health', (req, res) => res.json({ status: 'success', message: 'LegalLens API up', data: { ts: Date.now() } }));
 router.get('/meta', meta.meta);
+router.get('/public/certificates/:certId', pub.verifyCertificate);
 router.post('/auth/register', auth.register);
 router.post('/auth/login', auth.login);
 router.post('/auth/logout', auth.logout);
@@ -76,6 +79,22 @@ router.put('/instructor/lessons/:lessonId', requireAuth, requireProfile, require
 router.delete('/instructor/lessons/:lessonId', requireAuth, requireProfile, requireInstructor, inst.deleteLesson);
 router.post('/instructor/courses/:id/quizzes', requireAuth, requireProfile, requireInstructor, inst.addQuiz);
 router.delete('/instructor/quizzes/:quizId', requireAuth, requireProfile, requireInstructor, inst.deleteQuiz);
+
+// ---------- SuperAdmin ----------
+router.get('/admin/stats', requireAuth, requireProfile, requireSuperadmin, adminC.stats);
+router.get('/admin/verifications', requireAuth, requireProfile, requireSuperadmin, adminC.listVerifications);
+router.get('/admin/instructor-applications', requireAuth, requireProfile, requireSuperadmin, adminC.listInstructorApps);
+router.get('/admin/users', requireAuth, requireProfile, requireSuperadmin, adminC.listUsers);
+router.get('/admin/users/banned', requireAuth, requireProfile, requireSuperadmin, adminC.listBanned);
+router.get('/admin/users/:id', requireAuth, requireProfile, requireSuperadmin, adminC.getUserDetail);
+router.post('/admin/users/ban', requireAuth, requireProfile, requireSuperadmin, adminC.toggleBan);
+router.post('/admin/users/remove-instructor', requireAuth, requireProfile, requireSuperadmin, adminC.removeInstructor);
+router.get('/admin/courses', requireAuth, requireProfile, requireSuperadmin, adminC.listCourses);
+router.post('/admin/courses/:id/archive', requireAuth, requireProfile, requireSuperadmin, adminC.archiveCourse);
+router.delete('/admin/courses/:id', requireAuth, requireProfile, requireSuperadmin, adminC.deleteCourse);
+router.get('/admin/audit', requireAuth, requireProfile, requireSuperadmin, adminC.listAudit);
+router.put('/library/books/:id', requireAuth, requireProfile, requireSuperadmin, library.adminUpdateBook);
+router.delete('/library/books/:id', requireAuth, requireProfile, requireSuperadmin, library.adminDeleteBook);
 
 // ---------- Shared: dashboard, bookmarks, notifications ----------
 router.get('/dashboard', requireAuth, requireProfile, shared.dashboard);

@@ -1,3 +1,4 @@
+var LL = (window.LL = window.LL || {});
 window.LL = window.LL || {};
 LL.pages = LL.pages || {};
 

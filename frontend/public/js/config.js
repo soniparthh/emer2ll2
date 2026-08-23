@@ -1,3 +1,4 @@
+var LL = (window.LL = window.LL || {});
 window.LL = window.LL || {};
 LL.API = '/api/v1';
 LL.ASSETS = {

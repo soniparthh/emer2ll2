@@ -1,3 +1,4 @@
+var LL = (window.LL = window.LL || {});
 window.LL = window.LL || {};
 LL.pages = LL.pages || {};
 
@@ -82,7 +83,7 @@ LL.pages.login = function () {
       const d = await LL.post('/auth/login', { email: LL.$('#email').value.trim(), password: LL.$('#password').value });
       LL.setToken(d.access_token);
       LL.toast('Login successful');
-      location.hash = d.needs_profile_setup ? '#/profile-setup' : '#/dashboard';
+      location.hash = d.needs_profile_setup ? '#/profile-setup' : (d.is_superadmin ? '#/admin' : '#/dashboard');
     } catch (err) { LL.toast(err.message, 'err'); btn.disabled = false; }
   });
 };

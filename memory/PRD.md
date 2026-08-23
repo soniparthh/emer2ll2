@@ -35,3 +35,9 @@ Identity (locked, chosen at profile setup) → dynamic profile fields only. Perm
 - P1: Real email (SMTP) for password reset instead of demo link
 - P2: LegalConnect, LegalEyes, LegalDesk modules
 - P2: Certificate PDF export + public verify page
+
+## Update (2026-08-22) — Certificates + SuperAdmin
+- ✅ Certificate PDF download (jsPDF, client-side) + public verify-by-ID page (`#/verify/:id`, backend `GET /api/v1/public/certificates/:certId`, no auth, safe fields only)
+- ✅ Password reset kept fully in-software (signed token + in-app reset link; NO external email provider, per user)
+- ✅ SuperAdmin panel: dedicated admin shell + login redirect (superadmin -> #/admin). Pages: Dashboard (stat cards + recent activity), Users (search/filter table -> user profile w/ ban + separate remove-instructor + content archive/delete), Verification Requests (queue + Approve/Reject/Resubmission + Revoke w/ confirm), Instructor Applications (queue + Approve/Reject/Resubmission, résumé view), Banned Profiles (unban), LegalLearn (courses archive/delete + Library add/edit/delete), LegalEyes & LegalConnect (graceful placeholders — later phase), Audit Log (filterable).
+- ✅ Server-side: all `/api/v1/admin/*` guarded by requireSuperadmin; every admin action writes admin_audit; ban/remove-instructor are separate; banned users blocked at auth layer (login + requireAuth); state machine rejects illegal transitions; message/LegalDesk content never exposed (metadata only).

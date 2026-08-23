@@ -34,4 +34,25 @@ async function adminCreateBook(req, res) {
   return ok(res, { book: data }, 'Book added');
 }
 
-module.exports = { listCategories, listBooks, getBook, adminCreateBook };
+module.exports = { listCategories, listBooks, getBook, adminCreateBook, adminUpdateBook, adminDeleteBook };
+
+async function adminUpdateBook(req, res) {
+  const { title, author, description, category_id, cover_url, file_url } = req.body;
+  const upd = {};
+  if (title !== undefined) upd.title = title;
+  if (author !== undefined) upd.author = author;
+  if (description !== undefined) upd.description = description;
+  if (category_id !== undefined) upd.category_id = category_id || null;
+  if (cover_url !== undefined) upd.cover_url = cover_url;
+  if (file_url !== undefined) upd.file_url = file_url;
+  const { data, error } = await admin.from('library_books').update(upd).eq('id', req.params.id).select().single();
+  if (error) return fail(res, 500, 'Could not update book', error.message);
+  await admin.from('admin_audit').insert({ actor_id: req.userId, action: 'library_update_book', target_type: 'book', target_id: req.params.id });
+  return ok(res, { book: data }, 'Book updated');
+}
+
+async function adminDeleteBook(req, res) {
+  await admin.from('library_books').delete().eq('id', req.params.id);
+  await admin.from('admin_audit').insert({ actor_id: req.userId, action: 'library_delete_book', target_type: 'book', target_id: req.params.id });
+  return ok(res, null, 'Book deleted');
+}

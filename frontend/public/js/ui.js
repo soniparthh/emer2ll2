@@ -1,8 +1,9 @@
+var LL = (window.LL = window.LL || {});
 window.LL = window.LL || {};
 LL.$ = (s, r = document) => r.querySelector(s);
 LL.app = () => document.getElementById('app');
 LL.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-LL.icons = () => { try { lucide.createIcons(); } catch (e) {} };
+LL.icons = () => { try { window.lucide.createIcons(); } catch (e) {} };
 LL.go = (hash) => { location.hash = hash; };
 LL.back = () => { if (window.history.length > 1) window.history.back(); else LL.go('#/dashboard'); };
 
@@ -84,6 +85,7 @@ LL.shell = function (activeRoute, contentHtml, topbarHtml) {
       <div class="side-group">Account</div>
       ${showVerify ? link('verification', 'badge-check', 'Verification') : ''}
       ${link('settings', 'settings', 'Settings')}
+      ${p.is_superadmin ? `<div class="side-group">Administration</div>${link('admin', 'shield', 'SuperAdmin')}` : ''}
       <div style="margin-top:auto" class="side-link" onclick="LL.logout()"><i data-lucide="log-out"></i>Log out</div>
     </aside>
     <main class="main">

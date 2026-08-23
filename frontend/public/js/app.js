@@ -1,6 +1,7 @@
+var LL = (window.LL = window.LL || {});
 window.LL = window.LL || {};
 
-const PUBLIC_ROUTES = ['', 'login', 'register', 'forgot-password', 'reset-password'];
+const PUBLIC_ROUTES = ['', 'login', 'register', 'forgot-password', 'reset-password', 'verify'];
 
 async function ensureProfile() {
   if (!LL.state.profile) {
@@ -25,6 +26,7 @@ LL.router = async function () {
     if (route === 'register') return LL.pages.register();
     if (route === 'forgot-password') return LL.pages.forgot();
     if (route === 'reset-password') return LL.pages.reset(query);
+    if (route === 'verify') return LL.pages.verify(arg, query);
   }
 
   // protected
@@ -35,6 +37,11 @@ LL.router = async function () {
 
   if (route === 'profile-setup') return LL.pages.profileSetup();
   if (!profile.profile_completed) { location.hash = '#/profile-setup'; return; }
+
+  if (route === 'admin') {
+    if (!profile.is_superadmin) { location.hash = '#/dashboard'; return; }
+    return LL.pages.admin(parts.slice(1));
+  }
 
   // update unread badge lazily
   try { const n = await LL.get('/notifications'); LL.state.unread = n.unread; } catch (e) {}

@@ -1,3 +1,4 @@
+var LL = (window.LL = window.LL || {});
 window.LL = window.LL || {};
 LL.token = () => localStorage.getItem('ll_token');
 LL.setToken = (t) => { if (t) localStorage.setItem('ll_token', t); else localStorage.removeItem('ll_token'); };

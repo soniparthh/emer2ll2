@@ -1,3 +1,4 @@
+var LL = (window.LL = window.LL || {});
 window.LL = window.LL || {};
 LL.state = { profile: null, details: null, verification: null, email: null, meta: null, unread: 0 };
 
