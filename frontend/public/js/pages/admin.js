@@ -50,7 +50,7 @@ LL.pages.admin = async function (sub) {
 };
 
 function actionLabel(a) {
-  return { verification_review: 'Reviewed verification', instructor_review: 'Reviewed instructor application', ban_user: 'Banned user', unban_user: 'Unbanned user', remove_instructor: 'Removed instructor status', archive_course: 'Archived course', delete_course: 'Deleted course', library_add_book: 'Added library book', library_update_book: 'Updated library book', library_delete_book: 'Deleted library book' }[a] || a;
+  return { verification_review: 'Reviewed verification', instructor_review: 'Reviewed instructor application', ban_user: 'Banned user', unban_user: 'Unbanned user', bulk_ban_users: 'Bulk-banned users', bulk_unban_users: 'Bulk-unbanned users', remove_instructor: 'Removed instructor status', archive_course: 'Archived course', delete_course: 'Deleted course', bulk_archive_courses: 'Bulk-archived courses', bulk_delete_courses: 'Bulk-deleted courses', library_add_book: 'Added library book', library_update_book: 'Updated library book', library_delete_book: 'Deleted library book' }[a] || a;
 }
 
 async function adminOverview() {
@@ -79,7 +79,37 @@ async function adminOverview() {
     </div>`, 'Admin Dashboard');
 }
 
+LL._sel = { users: new Set(), courses: new Set() };
+LL.uploadAsset = async function (type, file) {
+  const fd = new FormData(); fd.append('type', type); fd.append('file', file);
+  const r = await LL.post('/admin/library/upload', fd, true);
+  return r.url;
+};
+
+function bulkBar(kind, actions) {
+  return `<div id="bulk-bar-${kind}" class="card card-pad" style="display:none;position:sticky;top:8px;z-index:5;margin-bottom:12px;align-items:center;justify-content:space-between;flex-direction:row;gap:12px">
+    <b><span id="bulk-count-${kind}">0</span> selected</b>
+    <div style="display:flex;gap:8px">${actions}</div></div>`;
+}
+function refreshBulk(kind) {
+  const n = LL._sel[kind].size;
+  const bar = document.getElementById('bulk-bar-' + kind);
+  if (bar) { bar.style.display = n ? 'flex' : 'none'; const c = document.getElementById('bulk-count-' + kind); if (c) c.textContent = n; }
+}
+function wireRowChecks(kind, bodyId) {
+  const body = document.getElementById(bodyId);
+  if (!body) return;
+  body.addEventListener('change', (e) => {
+    const cb = e.target.closest('input[type=checkbox][data-id]');
+    if (!cb) return;
+    const id = cb.getAttribute('data-id');
+    if (cb.checked) LL._sel[kind].add(id); else LL._sel[kind].delete(id);
+    refreshBulk(kind);
+  });
+}
+
 async function adminUsers() {
+  LL._sel.users = new Set();
   const st = { search: '', identity: '', status: '' };
   const load = async () => {
     const qs = new URLSearchParams(st).toString();
@@ -90,6 +120,7 @@ async function adminUsers() {
       body.innerHTML = users.length ? users.map(userRow).join('') : `<tr><td colspan="6" class="muted" style="padding:20px;text-align:center">No users match</td></tr>`;
       LL.icons();
     }
+    LL._sel.users = new Set(); refreshBulk('users');
   };
   LL.adminShell('users', `
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">
@@ -97,8 +128,10 @@ async function adminUsers() {
       <select class="select" id="u-identity" style="max-width:200px"><option value="">All identities</option><option value="general_public">General Public</option><option value="law_student">Law Student</option><option value="lawyer">Lawyer</option><option value="organization">Law Firm / Org</option></select>
       <select class="select" id="u-status" style="max-width:160px"><option value="">All statuses</option><option value="active">Active</option><option value="banned">Banned</option></select>
     </div>
-    ${tableWrap(['User', 'Identity', 'Verification', 'Status', 'Joined', ''], 'users-body')}
+    ${bulkBar('users', `<button class="btn btn-sm" style="background:#D14343;color:#fff" onclick="LL.admin.bulkBan(true)">Ban selected</button><button class="btn btn-green btn-sm" onclick="LL.admin.bulkBan(false)">Unban selected</button>`)}
+    ${tableWrap(['', 'User', 'Identity', 'Verification', 'Status', 'Joined'], 'users-body')}
   `, 'Users');
+  wireRowChecks('users', 'users-body');
   LL.$('#u-search').addEventListener('input', (e) => { st.search = e.target.value; load(); });
   LL.$('#u-identity').addEventListener('change', (e) => { st.identity = e.target.value; load(); });
   LL.$('#u-status').addEventListener('change', (e) => { st.status = e.target.value; load(); });
@@ -116,13 +149,14 @@ function verifBadge(s) {
   return `<span class="badge ${m[s] || 'badge-gray'}">${s.replace('_', ' ')}</span>`;
 }
 function userRow(u) {
+  const cb = u.is_superadmin ? '' : `<input type="checkbox" data-id="${u.id}" onclick="event.stopPropagation()">`;
   return `<tr style="cursor:pointer" onclick="LL.go('#/admin/user/${u.id}')">
+    <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)">${cb}</td>
     <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)"><b>${LL.esc(u.full_name)}</b>${u.is_superadmin ? ' <span class="pill" style="padding:1px 8px">Admin</span>' : ''}${u.is_instructor && u.instructor_status === 'approved' ? ' <span class="badge badge-green">Instructor</span>' : ''}<div class="faint" style="font-size:12px">${LL.esc(u.email)}</div></td>
     <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)">${idBadge(u.identity)}</td>
     <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)">${verifBadge(u.verification_status)}</td>
     <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)">${u.is_banned ? '<span class="badge badge-red">Banned</span>' : '<span class="badge badge-green">Active</span>'}</td>
-    <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft);font-size:13px" class="muted">${new Date(u.created_at).toLocaleDateString()}</td>
-    <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)"><i data-lucide="chevron-right" style="width:16px;height:16px;color:var(--ink-faint)"></i></td></tr>`;
+    <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft);font-size:13px" class="muted">${new Date(u.created_at).toLocaleDateString()}</td></tr>`;
 }
 
 async function adminUserDetail(id) {
@@ -234,19 +268,22 @@ async function adminLegalLearn() {
   LL.adminShell('legallearn', `
     <div class="tabs"><div class="tab active" data-t="courses">Courses (${courses.length})</div><div class="tab" data-t="library">Library (${books.length})</div></div>
     <div data-p="courses">
+      ${bulkBar('courses', `<button class="btn btn-ghost btn-sm" onclick="LL.admin.bulkCourses('archive')">Archive selected</button><button class="btn btn-sm" style="background:#D14343;color:#fff" onclick="LL.admin.bulkCourses('delete')">Delete selected</button>`)}
       <div class="card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">
-        <thead><tr>${['Course', 'Instructor', 'Status', 'Students', ''].map((c) => `<th style="text-align:left;padding:14px 16px;font-size:12px;text-transform:uppercase;color:var(--ink-faint);border-bottom:1px solid var(--line-soft)">${c}</th>`).join('')}</tr></thead>
-        <tbody>${courses.length ? courses.map((c) => `<tr><td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)"><b>${LL.esc(c.title)}</b></td>
+        <thead><tr>${['', 'Course', 'Instructor', 'Status', 'Students', ''].map((c) => `<th style="text-align:left;padding:14px 16px;font-size:12px;text-transform:uppercase;color:var(--ink-faint);border-bottom:1px solid var(--line-soft)">${c}</th>`).join('')}</tr></thead>
+        <tbody id="courses-body">${courses.length ? courses.map((c) => `<tr><td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)"><input type="checkbox" data-id="${c.id}"></td>
+          <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)"><b>${LL.esc(c.title)}</b></td>
           <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)">${LL.esc(c.instructor_name)}</td>
           <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)"><span class="badge ${c.status === 'published' ? 'badge-green' : c.status === 'archived' ? 'badge-red' : 'badge-gray'}">${c.status}</span></td>
           <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)">${c.student_count || 0}</td>
-          <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)"><button class="btn btn-ghost btn-sm" onclick="LL.admin.archiveCourse('${c.id}')">Archive</button> <button class="btn btn-ghost btn-sm" style="color:#ef8f8f" onclick="LL.admin.deleteCourse('${c.id}')">Delete</button></td></tr>`).join('') : `<tr><td colspan="5" class="muted" style="padding:20px;text-align:center">No courses</td></tr>`}</tbody></table></div>
-      <p class="hint" style="margin-top:10px">Archive is reversible by the instructor. Delete is permanent.</p>
+          <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)"><button class="btn btn-ghost btn-sm" onclick="LL.admin.archiveCourse('${c.id}')">Archive</button> <button class="btn btn-ghost btn-sm" style="color:#ef8f8f" onclick="LL.admin.deleteCourse('${c.id}')">Delete</button></td></tr>`).join('') : `<tr><td colspan="6" class="muted" style="padding:20px;text-align:center">No courses</td></tr>`}</tbody></table></div>
+      <p class="hint" style="margin-top:10px">Select rows for bulk actions. Archive is reversible by the instructor. Delete is permanent.</p>
     </div>
     <div data-p="library" style="display:none">
       <button class="btn btn-gold btn-sm" style="margin-bottom:14px" onclick="LL.adminAddBook()"><i data-lucide="plus"></i>Add New Book</button>
       <div class="grid g4">${books.map((b, i) => `<div class="card"><img class="card-thumb" style="aspect-ratio:3/4" src="${LL.esc(b.cover_url || LL.ASSETS.authSide)}"><div class="card-pad"><b style="font-size:14px">${LL.esc(b.title)}</b><div class="muted" style="font-size:12px">${LL.esc(b.author || '')}</div><div style="display:flex;gap:6px;margin-top:8px"><button class="btn btn-ghost btn-sm" onclick="LL.admin.editBook(${i})">Edit</button><button class="btn btn-ghost btn-sm" style="color:#ef8f8f" onclick="LL.admin.deleteBook('${b.id}')">Delete</button></div></div></div>`).join('')}</div>
     </div>`, 'LegalLearn Management');
+  LL._sel.courses = new Set(); wireRowChecks('courses', 'courses-body'); refreshBulk('courses');
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach((x) => x.classList.remove('active')); t.classList.add('active');
     document.querySelectorAll('[data-p]').forEach((pn) => pn.style.display = pn.getAttribute('data-p') === t.getAttribute('data-t') ? 'block' : 'none');
@@ -284,6 +321,19 @@ LL.admin = {
     if (banned && !confirm('Ban this account? They will be unable to log in.')) return;
     try { await LL.post('/admin/users/ban', { user_id: id, banned }); LL.toast(banned ? 'User banned' : 'User unbanned'); LL.router(); } catch (e) { LL.toast(e.message, 'err'); }
   },
+  async bulkBan(banned) {
+    const ids = [...LL._sel.users];
+    if (!ids.length) { LL.toast('Select users first', 'err'); return; }
+    if (!confirm(`${banned ? 'Ban' : 'Unban'} ${ids.length} selected account(s)?`)) return;
+    try { const r = await LL.post('/admin/users/bulk-ban', { user_ids: ids, banned }); LL.toast(r ? `${r.affected} updated` : 'Done'); LL.router(); } catch (e) { LL.toast(e.message, 'err'); }
+  },
+  async bulkCourses(action) {
+    const ids = [...LL._sel.courses];
+    if (!ids.length) { LL.toast('Select courses first', 'err'); return; }
+    const msg = action === 'delete' ? `PERMANENTLY delete ${ids.length} course(s)? This cannot be undone.` : `Archive ${ids.length} course(s)? Instructors can republish later.`;
+    if (!confirm(msg)) return;
+    try { const r = await LL.post('/admin/courses/bulk', { course_ids: ids, action }); LL.toast(`${r.affected} course(s) ${action === 'delete' ? 'deleted' : 'archived'}`); LL.router(); } catch (e) { LL.toast(e.message, 'err'); }
+  },
   async removeInstructor(id) {
     if (!confirm('Remove approved instructor status for this user? (This does NOT ban them.)')) return;
     try { await LL.post('/admin/users/remove-instructor', { user_id: id }); LL.toast('Instructor status removed'); LL.router(); } catch (e) { LL.toast(e.message, 'err'); }
@@ -305,12 +355,19 @@ LL.admin = {
     LL.modal('Edit Book', `
       <div class="field"><label>Title</label><input class="input" id="eb-title" value="${LL.esc(b.title)}"></div>
       <div class="field"><label>Author</label><input class="input" id="eb-author" value="${LL.esc(b.author || '')}"></div>
-      <div class="field"><label>Cover URL</label><input class="input" id="eb-cover" value="${LL.esc(b.cover_url || '')}"></div>
-      <div class="field"><label>File URL</label><input class="input" id="eb-file" value="${LL.esc(b.file_url || '')}"></div>
+      <div class="field"><label>Cover Image ${b.cover_url ? '<span class="faint">(leave empty to keep current)</span>' : ''}</label><input class="input" type="file" id="eb-cover" accept="image/*"></div>
+      <div class="field"><label>Book PDF ${b.file_url ? '<span class="faint">(leave empty to keep current)</span>' : ''}</label><input class="input" type="file" id="eb-file" accept="application/pdf"></div>
       <div class="field"><label>Description</label><textarea class="input" id="eb-desc">${LL.esc(b.description || '')}</textarea></div>
       <button class="btn btn-gold btn-block" id="eb-save">Save changes</button>`, (root, close) => {
       LL.$('#eb-save', root).addEventListener('click', async () => {
-        try { await LL.put('/library/books/' + b.id, { title: LL.$('#eb-title').value, author: LL.$('#eb-author').value, cover_url: LL.$('#eb-cover').value, file_url: LL.$('#eb-file').value, description: LL.$('#eb-desc').value }); LL.toast('Book updated'); close(); LL.router(); } catch (e) { LL.toast(e.message, 'err'); }
+        const btn = LL.$('#eb-save', root); btn.disabled = true; btn.textContent = 'Saving...';
+        try {
+          const payload = { title: LL.$('#eb-title').value, author: LL.$('#eb-author').value, description: LL.$('#eb-desc').value };
+          const cf = LL.$('#eb-cover').files[0]; const ff = LL.$('#eb-file').files[0];
+          if (cf) payload.cover_url = await LL.uploadAsset('cover', cf);
+          if (ff) payload.file_url = await LL.uploadAsset('book', ff);
+          await LL.put('/library/books/' + b.id, payload); LL.toast('Book updated'); close(); LL.router();
+        } catch (e) { LL.toast(e.message, 'err'); btn.disabled = false; btn.textContent = 'Save changes'; }
       });
     });
   },

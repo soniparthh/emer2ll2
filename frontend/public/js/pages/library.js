@@ -68,17 +68,28 @@ LL.toggleBookmark = async function (type, id, btn) {
   catch (e) { LL.toast(e.message, 'err'); }
 };
 
-LL.adminAddBook = function () {
-  LL.modal('Add Library Book', `
+LL.adminAddBook = async function () {
+  let cats = [];
+  try { cats = (await LL.get('/library/categories')).categories; } catch (e) {}
+  LL.modal('Add New Book', `
     <div class="field"><label>Title <span class="req">*</span></label><input class="input" id="ab-title"></div>
     <div class="field"><label>Author</label><input class="input" id="ab-author"></div>
-    <div class="field"><label>Cover URL</label><input class="input" id="ab-cover"></div>
-    <div class="field"><label>File URL</label><input class="input" id="ab-file"></div>
+    <div class="field"><label>Category</label><select class="select" id="ab-cat"><option value="">None</option>${cats.map((c) => `<option value="${c.id}">${LL.esc(c.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>Cover Image <span class="faint">(JPG/PNG/WEBP)</span></label><input class="input" type="file" id="ab-cover" accept="image/*"></div>
+    <div class="field"><label>Book PDF <span class="faint">(PDF)</span></label><input class="input" type="file" id="ab-file" accept="application/pdf"></div>
     <div class="field"><label>Description</label><textarea class="input" id="ab-desc"></textarea></div>
     <button class="btn btn-gold btn-block" id="ab-save">Add book</button>`, (root, close) => {
     LL.$('#ab-save', root).addEventListener('click', async () => {
-      try { await LL.post('/library/books', { title: LL.$('#ab-title').value, author: LL.$('#ab-author').value, cover_url: LL.$('#ab-cover').value, file_url: LL.$('#ab-file').value, description: LL.$('#ab-desc').value }); LL.toast('Book added'); close(); LL.pages.library(); }
-      catch (e) { LL.toast(e.message, 'err'); }
+      const btn = LL.$('#ab-save', root); btn.disabled = true; btn.textContent = 'Uploading...';
+      try {
+        if (!LL.$('#ab-title').value.trim()) { LL.toast('Title required', 'err'); btn.disabled = false; btn.textContent = 'Add book'; return; }
+        let cover_url = null, file_url = null;
+        const cf = LL.$('#ab-cover').files[0]; const ff = LL.$('#ab-file').files[0];
+        if (cf) cover_url = await LL.uploadAsset('cover', cf);
+        if (ff) file_url = await LL.uploadAsset('book', ff);
+        await LL.post('/library/books', { title: LL.$('#ab-title').value, author: LL.$('#ab-author').value, category_id: LL.$('#ab-cat').value || null, cover_url, file_url, description: LL.$('#ab-desc').value });
+        LL.toast('Book added'); close(); LL.router();
+      } catch (e) { LL.toast(e.message, 'err'); btn.disabled = false; btn.textContent = 'Add book'; }
     });
   });
 };

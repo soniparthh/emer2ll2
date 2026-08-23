@@ -1,5 +1,6 @@
 const { admin } = require('../config/supabase');
 const { ok, fail } = require('../utils/response');
+const { uploadFile, IMAGE_TYPES } = require('../utils/storage');
 
 async function audit(actorId, action, targetType, targetId, detail) {
   await admin.from('admin_audit').insert({ actor_id: actorId, action, target_type: targetType, target_id: targetId ? String(targetId) : null, detail: detail || {} });
@@ -133,4 +134,55 @@ async function listAudit(req, res) {
   return ok(res, { audit: rows });
 }
 
-module.exports = { stats, listVerifications, listInstructorApps, listUsers, listBanned, getUserDetail, removeInstructor, toggleBan, listCourses, archiveCourse, deleteCourse, listAudit };
+module.exports = { stats, listVerifications, listInstructorApps, listUsers, listBanned, getUserDetail, removeInstructor, toggleBan, listCourses, archiveCourse, deleteCourse, listAudit, bulkBanUsers, bulkCourses, uploadAsset };
+
+// ---------- Bulk moderation ----------
+async function bulkBanUsers(req, res) {
+  const ids = Array.isArray(req.body.user_ids) ? req.body.user_ids : [];
+  const banned = !!req.body.banned;
+  if (!ids.length) return fail(res, 400, 'No users selected');
+  // never ban a superadmin
+  const { data: admins } = await admin.from('profiles').select('id').in('id', ids).eq('is_superadmin', true);
+  const adminIds = new Set((admins || []).map((a) => a.id));
+  const targets = ids.filter((id) => !adminIds.has(id));
+  if (!targets.length) return fail(res, 400, 'Selected users cannot be banned');
+  await admin.from('profiles').update({ is_banned: banned }).in('id', targets);
+  await audit(req.userId, banned ? 'bulk_ban_users' : 'bulk_unban_users', 'profile', null, { count: targets.length });
+  return ok(res, { affected: targets.length, skipped: ids.length - targets.length }, `${targets.length} account(s) ${banned ? 'banned' : 'unbanned'}`);
+}
+
+async function bulkCourses(req, res) {
+  const ids = Array.isArray(req.body.course_ids) ? req.body.course_ids : [];
+  const action = req.body.action;
+  if (!ids.length) return fail(res, 400, 'No courses selected');
+  if (action === 'archive') {
+    await admin.from('courses').update({ status: 'archived', updated_at: new Date().toISOString() }).in('id', ids);
+    await audit(req.userId, 'bulk_archive_courses', 'course', null, { count: ids.length });
+    return ok(res, { affected: ids.length }, `${ids.length} course(s) archived`);
+  }
+  if (action === 'delete') {
+    await admin.from('courses').delete().in('id', ids);
+    await audit(req.userId, 'bulk_delete_courses', 'course', null, { count: ids.length });
+    return ok(res, { affected: ids.length }, `${ids.length} course(s) deleted`);
+  }
+  return fail(res, 400, 'Invalid bulk action');
+}
+
+// ---------- Library asset upload (cover image / PDF) ----------
+async function uploadAsset(req, res) {
+  if (!req.file) return fail(res, 400, 'No file uploaded');
+  const type = req.body.type || req.query.type;
+  if (type === 'cover') {
+    if (!IMAGE_TYPES.includes(req.file.mimetype)) return fail(res, 400, 'Cover must be JPG, PNG or WEBP');
+  } else if (type === 'book') {
+    if (req.file.mimetype !== 'application/pdf') return fail(res, 400, 'Book file must be a PDF');
+  } else {
+    return fail(res, 400, 'Invalid upload type');
+  }
+  const ext = (req.file.originalname.split('.').pop() || (type === 'cover' ? 'png' : 'pdf')).toLowerCase();
+  const key = `${type}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  try {
+    const url = await uploadFile('library-books', key, req.file, true);
+    return ok(res, { url }, 'Uploaded');
+  } catch (e) { return fail(res, 500, 'Upload failed', e.message); }
+}

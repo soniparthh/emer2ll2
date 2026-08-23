@@ -89,6 +89,9 @@ router.get('/admin/users/banned', requireAuth, requireProfile, requireSuperadmin
 router.get('/admin/users/:id', requireAuth, requireProfile, requireSuperadmin, adminC.getUserDetail);
 router.post('/admin/users/ban', requireAuth, requireProfile, requireSuperadmin, adminC.toggleBan);
 router.post('/admin/users/remove-instructor', requireAuth, requireProfile, requireSuperadmin, adminC.removeInstructor);
+router.post('/admin/users/bulk-ban', requireAuth, requireProfile, requireSuperadmin, adminC.bulkBanUsers);
+router.post('/admin/courses/bulk', requireAuth, requireProfile, requireSuperadmin, adminC.bulkCourses);
+router.post('/admin/library/upload', requireAuth, requireProfile, requireSuperadmin, upload.single('file'), adminC.uploadAsset);
 router.get('/admin/courses', requireAuth, requireProfile, requireSuperadmin, adminC.listCourses);
 router.post('/admin/courses/:id/archive', requireAuth, requireProfile, requireSuperadmin, adminC.archiveCourse);
 router.delete('/admin/courses/:id', requireAuth, requireProfile, requireSuperadmin, adminC.deleteCourse);
