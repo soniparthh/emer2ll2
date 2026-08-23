@@ -112,6 +112,7 @@ LL.pages.manageCourse = async function (id) {
         ${c.status === 'published'
           ? `<button class="btn btn-ghost btn-sm" onclick="LL.setCourseStatus('${id}','draft')">Unpublish</button>`
           : `<button class="btn btn-green btn-sm" onclick="LL.setCourseStatus('${id}','published')"><i data-lucide="rocket"></i>Publish</button>`}
+        <button class="btn btn-ghost btn-sm" onclick="LL.editCourse('${id}')"><i data-lucide="pencil"></i>Edit details</button>
         <button class="btn btn-ghost btn-sm" onclick="LL.go('#/course/${id}')"><i data-lucide="eye"></i>Preview</button>
       </div>
     </div>
@@ -140,6 +141,44 @@ LL.pages.manageCourse = async function (id) {
 };
 
 LL.setCourseStatus = async function (id, status) { try { await LL.post(`/instructor/courses/${id}/status`, { status }); LL.toast('Course ' + status); LL.pages.manageCourse(id); } catch (e) { LL.toast(e.message, 'err'); } };
+
+LL.editCourse = async function (id) {
+  const meta = await LL.loadMeta();
+  let cats = [], course = {};
+  try { cats = (await LL.get('/courses/categories')).categories; } catch (e) {}
+  try { course = (await LL.get('/instructor/courses/' + id)).course; } catch (e) { LL.toast('Could not load course', 'err'); return; }
+  const published = course.status === 'published';
+  const lockNote = published ? '<span class="faint">(locked after publishing)</span>' : '';
+  LL.modal('Edit Course Details', `
+    <div class="field"><label>Title ${lockNote}</label><input class="input" id="ec-title" value="${LL.esc(course.title)}" ${published ? 'disabled' : ''}></div>
+    <div class="field"><label>Description / Bio ${lockNote}</label><textarea class="input" id="ec-desc" ${published ? 'disabled' : ''}>${LL.esc(course.description || '')}</textarea></div>
+    <div class="grid g2" style="gap:14px">
+      <div class="field"><label>Category</label><select class="select" id="ec-cat"><option value="">None</option>${cats.map((c) => `<option value="${c.id}" ${course.category_id === c.id ? 'selected' : ''}>${LL.esc(c.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>Difficulty</label><select class="select" id="ec-diff">${meta.difficulties.map((d) => `<option ${course.difficulty === d ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+    </div>
+    <div class="grid g2" style="gap:14px">
+      <div class="field"><label>Access Type</label><select class="select" id="ec-access"><option value="restricted" ${course.access_type === 'restricted' ? 'selected' : ''}>Restricted (enroll)</option><option value="free_open" ${course.access_type === 'free_open' ? 'selected' : ''}>Free / Open</option></select></div>
+      <div class="field"><label>Duration</label><input class="input" id="ec-dur" value="${LL.esc(course.duration || '')}"></div>
+    </div>
+    <div class="field"><label>Language</label><input class="input" id="ec-lang" value="${LL.esc(course.language || 'English')}"></div>
+    <div class="field"><label>Cover Image — upload new</label><input class="input" type="file" id="ec-thumb" accept="image/*"></div>
+    <div class="field"><label>…or Cover Image URL</label><input class="input" id="ec-thumb-url" value="${LL.esc(course.thumbnail_url || '')}" placeholder="https://..."></div>
+    ${published ? '<p class="hint">Title & description are locked now that the course is published. All other details remain editable.</p>' : ''}
+    <button class="btn btn-gold btn-block" id="ec-save">Save details</button>`, (root, close) => {
+    LL.$('#ec-save', root).addEventListener('click', async () => {
+      const btn = LL.$('#ec-save', root); btn.disabled = true; btn.textContent = 'Saving...';
+      try {
+        const tf = LL.$('#ec-thumb').files[0];
+        let thumbnail_url = LL.$('#ec-thumb-url').value.trim() || null;
+        if (tf) { const r = await LL.post('/instructor/upload-thumbnail', (() => { const fd = new FormData(); fd.append('file', tf); return fd; })(), true); thumbnail_url = r.url; }
+        const payload = { category_id: LL.$('#ec-cat').value || null, difficulty: LL.$('#ec-diff').value, access_type: LL.$('#ec-access').value, duration: LL.$('#ec-dur').value, language: LL.$('#ec-lang').value, thumbnail_url };
+        if (!published) { payload.title = LL.$('#ec-title').value; payload.description = LL.$('#ec-desc').value; }
+        await LL.put('/instructor/courses/' + id, payload);
+        LL.toast('Course details updated'); close(); LL.pages.manageCourse(id);
+      } catch (e) { LL.toast(e.message, 'err'); btn.disabled = false; btn.textContent = 'Save details'; }
+    });
+  });
+};
 LL.delLesson = async function (lid, cid) { try { await LL.del('/instructor/lessons/' + lid); LL.toast('Lesson deleted'); LL.pages.manageCourse(cid); } catch (e) { LL.toast(e.message, 'err'); } };
 LL.delQuiz = async function (qid, cid) { try { await LL.del('/instructor/quizzes/' + qid); LL.toast('Quiz deleted'); LL.pages.manageCourse(cid); } catch (e) { LL.toast(e.message, 'err'); } };
 

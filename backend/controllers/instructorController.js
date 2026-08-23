@@ -2,7 +2,7 @@ const { admin } = require('../config/supabase');
 const { ok, fail } = require('../utils/response');
 const V = require('../utils/validate');
 const C = require('../utils/constants');
-const { uploadFile, DOC_TYPES } = require('../utils/storage');
+const { uploadFile, DOC_TYPES, IMAGE_TYPES } = require('../utils/storage');
 
 // ---------- Instructor application ----------
 async function apply(req, res) {
@@ -96,9 +96,17 @@ async function assertOwner(uid, courseId) {
 }
 
 async function updateCourse(req, res) {
-  if (!(await assertOwner(req.userId, req.params.id))) return fail(res, 403, 'You cannot edit this course');
+  const owned = await assertOwner(req.userId, req.params.id);
+  if (!owned) return fail(res, 403, 'You cannot edit this course');
+  const { data: cur } = await admin.from('courses').select('status').eq('id', req.params.id).single();
+  const published = cur && cur.status === 'published';
   const b = req.body; const upd = { updated_at: new Date().toISOString() };
-  ['title', 'description', 'duration'].forEach((k) => { if (b[k] !== undefined) upd[k] = V.sanitizeText(b[k]); });
+  // Once published, title and description (bio) are locked; everything else stays editable.
+  if (!published) {
+    if (b.title !== undefined) upd.title = V.sanitizeText(b.title);
+    if (b.description !== undefined) upd.description = V.sanitizeText(b.description);
+  }
+  if (b.duration !== undefined) upd.duration = V.sanitizeText(b.duration);
   if (b.category_id !== undefined) upd.category_id = b.category_id || null;
   if (C.DIFFICULTIES.includes(b.difficulty)) upd.difficulty = b.difficulty;
   if (C.ACCESS_TYPES.includes(b.access_type)) upd.access_type = b.access_type;
@@ -106,7 +114,16 @@ async function updateCourse(req, res) {
   if (b.thumbnail_url !== undefined) upd.thumbnail_url = b.thumbnail_url;
   const { data, error } = await admin.from('courses').update(upd).eq('id', req.params.id).select().single();
   if (error) return fail(res, 500, 'Update failed', error.message);
-  return ok(res, { course: data }, 'Course updated');
+  return ok(res, { course: data, locked: published }, published ? 'Course updated (title & description are locked after publishing)' : 'Course updated');
+}
+
+async function uploadThumbnail(req, res) {
+  if (!req.file) return fail(res, 400, 'No file uploaded');
+  if (!IMAGE_TYPES.includes(req.file.mimetype)) return fail(res, 400, 'Thumbnail must be JPG, PNG or WEBP');
+  const ext = (req.file.originalname.split('.').pop() || 'png').toLowerCase();
+  const key = `thumbnails/${req.userId}/${Date.now()}.${ext}`;
+  try { const url = await uploadFile('course-content', key, req.file, true); return ok(res, { url }, 'Uploaded'); }
+  catch (e) { return fail(res, 500, 'Upload failed', e.message); }
 }
 
 async function setStatus(req, res) {
@@ -196,6 +213,6 @@ async function deleteQuiz(req, res) {
 
 module.exports = {
   apply, getStatus, adminReviewInstructor,
-  createCourse, updateCourse, setStatus, listMyCourses, getMyCourse,
+  createCourse, updateCourse, setStatus, listMyCourses, getMyCourse, uploadThumbnail,
   addLesson, updateLesson, deleteLesson, addQuiz, deleteQuiz,
 };

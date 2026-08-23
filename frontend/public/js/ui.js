@@ -115,3 +115,28 @@ LL.reveal = function () {
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) e.target.classList.add('in'); }), { threshold: 0.12 });
   document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
 };
+
+// In-panel PDF / image viewer
+LL.viewer = function (url, title, type) {
+  if (!url) { LL.toast('No file available', 'err'); return; }
+  const isImg = type === 'image' || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(url);
+  const isPdf = type === 'pdf' || /\.pdf(\?|$)/i.test(url);
+  const body = isImg
+    ? `<img src="${LL.esc(url)}" style="width:100%;border-radius:10px">`
+    : (isPdf
+      ? `<iframe src="${LL.esc(url)}" style="width:100%;height:68vh;border:0;border-radius:10px"></iframe>`
+      : `<iframe src="${LL.esc(url)}" style="width:100%;height:68vh;border:0;border-radius:10px"></iframe>`);
+  LL.modal(title || 'Preview', body + `<a class="btn btn-ghost btn-sm" href="${LL.esc(url)}" target="_blank" style="margin-top:12px"><i data-lucide="external-link"></i>Open in new tab</a>`);
+};
+
+// Client-side CSV export
+LL.exportCSV = function (filename, rows) {
+  if (!rows || !rows.length) { LL.toast('Nothing to export', 'err'); return; }
+  const cols = Object.keys(rows[0]);
+  const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const csv = [cols.map(esc).join(',')].concat(rows.map((r) => cols.map((c) => esc(r[c])).join(','))).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = filename; a.click();
+  LL.toast('CSV exported');
+};

@@ -6,3 +6,9 @@ node_modules/
 dist/
 build/
 .DS_Store
+.env.*
+*.env
+credentials.json
+*.pem
+*.key
+.credentials

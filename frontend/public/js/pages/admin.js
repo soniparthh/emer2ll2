@@ -387,6 +387,7 @@ LL.admin = {
   verifDetail(v) {
     const p = v.profiles || {};
     const sd = v.submitted_data || {};
+    LL._previewUrl = v.document_url || null;
     const actions = ['pending', 'under_review'].includes(v.status)
       ? `<button class="btn btn-green" onclick="LL.admin._review('${v.id}','approved')">Approve</button>
          <button class="btn btn-ghost" onclick="LL.admin._review('${v.id}','under_review')">Mark Under Review</button>
@@ -401,7 +402,7 @@ LL.admin = {
       <div class="kv"><span>Status</span><b>${verifBadge(v.status)}</b></div>
       <h4 style="margin:16px 0 8px">Submitted details</h4>
       ${Object.keys(sd).length ? Object.entries(sd).map(([k, val]) => `<div class="kv"><span>${k}</span><b>${LL.esc(val)}</b></div>`).join('') : '<p class="muted">No additional fields submitted.</p>'}
-      ${v.document_url ? `<div style="margin-top:14px"><a class="btn btn-ghost btn-sm" href="${LL.esc(v.document_url)}" target="_blank" data-testid="verif-doc-link"><i data-lucide="file-text"></i>View / download submitted document</a></div>` : '<p class="hint" style="margin-top:8px">No supporting document was attached to this submission.</p>'}
+      ${v.document_url ? `<div style="margin-top:14px;display:flex;gap:8px"><button class="btn btn-ghost btn-sm" onclick="LL.viewer(LL._previewUrl,'Verification document')" data-testid="verif-doc-preview"><i data-lucide="eye"></i>Preview document</button><a class="btn btn-ghost btn-sm" href="${LL.esc(v.document_url)}" target="_blank" data-testid="verif-doc-link"><i data-lucide="download"></i>Download</a></div>` : '<p class="hint" style="margin-top:8px">No supporting document was attached to this submission.</p>'}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px">${actions}</div>`);
   },
   async _instReview(aid, decision, confirmMsg) {

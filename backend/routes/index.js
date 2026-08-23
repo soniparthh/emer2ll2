@@ -71,6 +71,7 @@ router.post('/instructor/apply', requireAuth, requireProfile, upload.single('res
 router.post('/instructor/review', requireAuth, requireProfile, requireSuperadmin, inst.adminReviewInstructor);
 router.get('/instructor/courses', requireAuth, requireProfile, requireInstructor, inst.listMyCourses);
 router.post('/instructor/courses', requireAuth, requireProfile, requireInstructor, inst.createCourse);
+router.post('/instructor/upload-thumbnail', requireAuth, requireProfile, requireInstructor, upload.single('file'), inst.uploadThumbnail);
 router.get('/instructor/courses/:id', requireAuth, requireProfile, requireInstructor, inst.getMyCourse);
 router.put('/instructor/courses/:id', requireAuth, requireProfile, requireInstructor, inst.updateCourse);
 router.post('/instructor/courses/:id/status', requireAuth, requireProfile, requireInstructor, inst.setStatus);
