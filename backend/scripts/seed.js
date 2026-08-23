@@ -6,7 +6,7 @@ const log = (...a) => console.log(...a);
 
 // ---- users to seed ----
 const USERS = [
-  { key: 'admin', email: 'admin@legallens.dev', full_name: 'Aditi Rao', username: 'aditi.admin', phone: '9000000001', identity: 'general_public', is_superadmin: true },
+  { key: 'admin', email: 'admin@legallens.dev', full_name: 'LegalLens(ADMIN)', username: 'aditi.admin', phone: '9000000001', identity: 'general_public', is_superadmin: true },
   { key: 'ria', email: 'ria.public@legallens.dev', full_name: 'Ria Kapoor', username: 'ria.kapoor', phone: '9000000002', identity: 'general_public', bio: 'Curious about my legal rights.' },
   { key: 'aarav', email: 'aarav.student@legallens.dev', full_name: 'Aarav Sharma', username: 'aarav.sharma', phone: '9000000003', identity: 'law_student',
     student: { college: 'National Law University Delhi', course: 'BA LLB', current_year: 'Third', graduation_year: 2027, linkedin: 'https://linkedin.com/in/aarav' } },

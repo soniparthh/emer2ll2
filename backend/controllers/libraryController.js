@@ -1,6 +1,8 @@
 const { admin } = require('../config/supabase');
 const { ok, fail } = require('../utils/response');
 
+function badUrl(u) { return u && !/^https?:\/\//i.test(String(u)); }
+
 async function listCategories(req, res) {
   const { data } = await admin.from('library_categories').select('*').order('name');
   return ok(res, { categories: data || [] });
@@ -28,6 +30,7 @@ async function getBook(req, res) {
 async function adminCreateBook(req, res) {
   const { title, author, description, category_id, cover_url, file_url } = req.body;
   if (!title) return fail(res, 400, 'Title required');
+  if (badUrl(cover_url) || badUrl(file_url)) return fail(res, 400, 'URLs must start with http:// or https://');
   const { data, error } = await admin.from('library_books').insert({ title, author, description, category_id: category_id || null, cover_url, file_url }).select().single();
   if (error) return fail(res, 500, 'Could not add book', error.message);
   await admin.from('admin_audit').insert({ actor_id: req.userId, action: 'library_add_book', target_type: 'book', target_id: data.id });
@@ -38,6 +41,7 @@ module.exports = { listCategories, listBooks, getBook, adminCreateBook, adminUpd
 
 async function adminUpdateBook(req, res) {
   const { title, author, description, category_id, cover_url, file_url } = req.body;
+  if (badUrl(cover_url) || badUrl(file_url)) return fail(res, 400, 'URLs must start with http:// or https://');
   const upd = {};
   if (title !== undefined) upd.title = title;
   if (author !== undefined) upd.author = author;

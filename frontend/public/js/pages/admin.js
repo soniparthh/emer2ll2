@@ -50,7 +50,7 @@ LL.pages.admin = async function (sub) {
 };
 
 function actionLabel(a) {
-  return { verification_review: 'Reviewed verification', instructor_review: 'Reviewed instructor application', ban_user: 'Banned user', unban_user: 'Unbanned user', bulk_ban_users: 'Bulk-banned users', bulk_unban_users: 'Bulk-unbanned users', remove_instructor: 'Removed instructor status', archive_course: 'Archived course', delete_course: 'Deleted course', bulk_archive_courses: 'Bulk-archived courses', bulk_delete_courses: 'Bulk-deleted courses', library_add_book: 'Added library book', library_update_book: 'Updated library book', library_delete_book: 'Deleted library book' }[a] || a;
+  return { verification_review: 'Reviewed verification', instructor_review: 'Reviewed instructor application', ban_user: 'Banned user', unban_user: 'Unbanned user', bulk_ban_users: 'Bulk-banned users', bulk_unban_users: 'Bulk-unbanned users', remove_instructor: 'Removed instructor status', archive_course: 'Archived course', unarchive_course: 'Restored course', delete_course: 'Deleted course', bulk_archive_courses: 'Bulk-archived courses', bulk_delete_courses: 'Bulk-deleted courses', library_add_book: 'Added library book', library_update_book: 'Updated library book', library_delete_book: 'Deleted library book' }[a] || a;
 }
 
 async function adminOverview() {
@@ -276,7 +276,7 @@ async function adminLegalLearn() {
           <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)">${LL.esc(c.instructor_name)}</td>
           <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)"><span class="badge ${c.status === 'published' ? 'badge-green' : c.status === 'archived' ? 'badge-red' : 'badge-gray'}">${c.status}</span></td>
           <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)">${c.student_count || 0}</td>
-          <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)"><button class="btn btn-ghost btn-sm" onclick="LL.admin.archiveCourse('${c.id}')">Archive</button> <button class="btn btn-ghost btn-sm" style="color:#ef8f8f" onclick="LL.admin.deleteCourse('${c.id}')">Delete</button></td></tr>`).join('') : `<tr><td colspan="6" class="muted" style="padding:20px;text-align:center">No courses</td></tr>`}</tbody></table></div>
+          <td style="padding:13px 16px;border-bottom:1px solid var(--line-soft)">${c.status === 'archived' ? `<button class="btn btn-green btn-sm" onclick="LL.admin.unarchiveCourse('${c.id}')">Unarchive</button>` : `<button class="btn btn-ghost btn-sm" onclick="LL.admin.archiveCourse('${c.id}')">Archive</button>`} <button class="btn btn-ghost btn-sm" style="color:#ef8f8f" onclick="LL.admin.deleteCourse('${c.id}')">Delete</button></td></tr>`).join('') : `<tr><td colspan="6" class="muted" style="padding:20px;text-align:center">No courses</td></tr>`}</tbody></table></div>
       <p class="hint" style="margin-top:10px">Select rows for bulk actions. Archive is reversible by the instructor. Delete is permanent.</p>
     </div>
     <div data-p="library" style="display:none">
@@ -342,6 +342,10 @@ LL.admin = {
     if (!confirm('Archive this course? The instructor can republish it later.')) return;
     try { await LL.post(`/admin/courses/${id}/archive`, {}); LL.toast('Course archived'); LL.router(); } catch (e) { LL.toast(e.message, 'err'); }
   },
+  async unarchiveCourse(id) {
+    if (!confirm('Unarchive this course? It will return to Draft so the instructor can republish it.')) return;
+    try { await LL.post(`/admin/courses/${id}/unarchive`, {}); LL.toast('Course restored to Draft'); LL.router(); } catch (e) { LL.toast(e.message, 'err'); }
+  },
   async deleteCourse(id) {
     if (!confirm('PERMANENTLY delete this course and all its lessons/quizzes? This cannot be undone.')) return;
     try { await LL.del('/admin/courses/' + id); LL.toast('Course deleted'); LL.router(); } catch (e) { LL.toast(e.message, 'err'); }
@@ -355,8 +359,10 @@ LL.admin = {
     LL.modal('Edit Book', `
       <div class="field"><label>Title</label><input class="input" id="eb-title" value="${LL.esc(b.title)}"></div>
       <div class="field"><label>Author</label><input class="input" id="eb-author" value="${LL.esc(b.author || '')}"></div>
-      <div class="field"><label>Cover Image ${b.cover_url ? '<span class="faint">(leave empty to keep current)</span>' : ''}</label><input class="input" type="file" id="eb-cover" accept="image/*"></div>
-      <div class="field"><label>Book PDF ${b.file_url ? '<span class="faint">(leave empty to keep current)</span>' : ''}</label><input class="input" type="file" id="eb-file" accept="application/pdf"></div>
+      <div class="field"><label>Cover Image — upload new <span class="faint">(optional)</span></label><input class="input" type="file" id="eb-cover" accept="image/*"></div>
+      <div class="field"><label>…or Cover Image URL</label><input class="input" id="eb-cover-url" value="${LL.esc(b.cover_url || '')}" placeholder="https://..."></div>
+      <div class="field"><label>Book PDF — upload new <span class="faint">(optional)</span></label><input class="input" type="file" id="eb-file" accept="application/pdf"></div>
+      <div class="field"><label>…or Book PDF URL</label><input class="input" id="eb-file-url" value="${LL.esc(b.file_url || '')}" placeholder="https://..."></div>
       <div class="field"><label>Description</label><textarea class="input" id="eb-desc">${LL.esc(b.description || '')}</textarea></div>
       <button class="btn btn-gold btn-block" id="eb-save">Save changes</button>`, (root, close) => {
       LL.$('#eb-save', root).addEventListener('click', async () => {
@@ -364,8 +370,8 @@ LL.admin = {
         try {
           const payload = { title: LL.$('#eb-title').value, author: LL.$('#eb-author').value, description: LL.$('#eb-desc').value };
           const cf = LL.$('#eb-cover').files[0]; const ff = LL.$('#eb-file').files[0];
-          if (cf) payload.cover_url = await LL.uploadAsset('cover', cf);
-          if (ff) payload.file_url = await LL.uploadAsset('book', ff);
+          payload.cover_url = cf ? await LL.uploadAsset('cover', cf) : (LL.$('#eb-cover-url').value.trim() || null);
+          payload.file_url = ff ? await LL.uploadAsset('book', ff) : (LL.$('#eb-file-url').value.trim() || null);
           await LL.put('/library/books/' + b.id, payload); LL.toast('Book updated'); close(); LL.router();
         } catch (e) { LL.toast(e.message, 'err'); btn.disabled = false; btn.textContent = 'Save changes'; }
       });
@@ -395,7 +401,7 @@ LL.admin = {
       <div class="kv"><span>Status</span><b>${verifBadge(v.status)}</b></div>
       <h4 style="margin:16px 0 8px">Submitted details</h4>
       ${Object.keys(sd).length ? Object.entries(sd).map(([k, val]) => `<div class="kv"><span>${k}</span><b>${LL.esc(val)}</b></div>`).join('') : '<p class="muted">No additional fields submitted.</p>'}
-      <p class="hint" style="margin-top:8px">Note: this build has no document upload — form fields only.</p>
+      ${v.document_url ? `<div style="margin-top:14px"><a class="btn btn-ghost btn-sm" href="${LL.esc(v.document_url)}" target="_blank" data-testid="verif-doc-link"><i data-lucide="file-text"></i>View / download submitted document</a></div>` : '<p class="hint" style="margin-top:8px">No supporting document was attached to this submission.</p>'}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px">${actions}</div>`);
   },
   async _instReview(aid, decision, confirmMsg) {

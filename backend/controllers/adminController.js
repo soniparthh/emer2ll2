@@ -115,6 +115,13 @@ async function archiveCourse(req, res) {
   return ok(res, null, 'Course archived');
 }
 
+async function unarchiveCourse(req, res) {
+  const { data: c } = await admin.from('courses').select('title').eq('id', req.params.id).maybeSingle();
+  await admin.from('courses').update({ status: 'draft', updated_at: new Date().toISOString() }).eq('id', req.params.id);
+  await audit(req.userId, 'unarchive_course', 'course', req.params.id, { title: c ? c.title : null });
+  return ok(res, null, 'Course restored to Draft — the instructor can republish it');
+}
+
 async function deleteCourse(req, res) {
   const { data: c } = await admin.from('courses').select('title').eq('id', req.params.id).maybeSingle();
   await admin.from('courses').delete().eq('id', req.params.id);
@@ -134,7 +141,7 @@ async function listAudit(req, res) {
   return ok(res, { audit: rows });
 }
 
-module.exports = { stats, listVerifications, listInstructorApps, listUsers, listBanned, getUserDetail, removeInstructor, toggleBan, listCourses, archiveCourse, deleteCourse, listAudit, bulkBanUsers, bulkCourses, uploadAsset };
+module.exports = { stats, listVerifications, listInstructorApps, listUsers, listBanned, getUserDetail, removeInstructor, toggleBan, listCourses, archiveCourse, unarchiveCourse, deleteCourse, listAudit, bulkBanUsers, bulkCourses, uploadAsset };
 
 // ---------- Bulk moderation ----------
 async function bulkBanUsers(req, res) {

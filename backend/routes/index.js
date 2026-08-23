@@ -94,6 +94,7 @@ router.post('/admin/courses/bulk', requireAuth, requireProfile, requireSuperadmi
 router.post('/admin/library/upload', requireAuth, requireProfile, requireSuperadmin, upload.single('file'), adminC.uploadAsset);
 router.get('/admin/courses', requireAuth, requireProfile, requireSuperadmin, adminC.listCourses);
 router.post('/admin/courses/:id/archive', requireAuth, requireProfile, requireSuperadmin, adminC.archiveCourse);
+router.post('/admin/courses/:id/unarchive', requireAuth, requireProfile, requireSuperadmin, adminC.unarchiveCourse);
 router.delete('/admin/courses/:id', requireAuth, requireProfile, requireSuperadmin, adminC.deleteCourse);
 router.get('/admin/audit', requireAuth, requireProfile, requireSuperadmin, adminC.listAudit);
 router.put('/library/books/:id', requireAuth, requireProfile, requireSuperadmin, library.adminUpdateBook);
