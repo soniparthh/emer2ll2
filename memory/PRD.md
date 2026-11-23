@@ -76,3 +76,6 @@ Testing: backend 20/20 pytest (/app/backend/tests/legalconnect_test.py) PASS; fr
 - Feed Media: posts support up to 5 images (upload.array('images',5)) rendered as a responsive gallery (click = in-panel viewer), and http(s) URLs in post/message text are auto-linkified (lcLinkify). Added posts.image_urls text[] column (idempotent migration). Backward compatible with legacy image_url. Seed updated with a 2-image post + clickable links.
 
 Files: backend feedController.js (multi-image createPost, image_urls in listFeed), routes/index.js (upload.array), scripts/legalconnect_schema.sql (image_urls column), seed_legalconnect.js. Frontend connect.js (lcPollThread, lcBubbles, lcLinkify, lcGallery, multi-image composer, instant sendMsg append).
+
+## 2026-06 GitHub prep
+- Redacted live keys from memory/RECOVERY_NOTE.md; added **/.env to .gitignore; git history reset to a single clean commit (0 secrets in history). backend/.env untouched and untracked.
