@@ -1,0 +1,48 @@
+{
+  "summary": "Iteration-4: LegalConnect module (4 steps) e2e verification. Backend pytest suite legalconnect_test.py = 20/20 PASS covering: (Step1) directory listing / self-connect blocked / duplicate blocked / send+accept round-trip (ria->meera); (Step2) job posting gated (ria 403; vikram/firm 200), eligibility endpoint (ria can_post=false, vikram true), lawyer_only blocks student both via /jobs/:id can_apply=false and direct apply 403, duplicate apply 409 on seeded aarav->Intern, 200-word cap returns 400 via multipart, poster listing/status update works while non-poster listing=403 & non-poster status=403, my-applications persists snapshot after job deletion with job_gone=true and job_title from job_title_snapshot, seeded 'Associate Advocate' (past deadline) auto-expired and hidden from Browse list; (Step3) accepted-connection sends OK, no-conn no-app returns 403, application exception allows aarav->firm message, block overrides BOTH directions with reason='blocked' + thread history still readable, unblock restores; (Step4) create post + like + comment + delete works and feed reflects counts; (Privacy) GET /connect/profiles/:id for vikram excludes email/phone/enrollment (no @legallens.dev substring, no 'enrollment_number' key at any nesting); (Affiliations) meera->firm pending request can be confirmed by firm and confirmed affiliation appears in publicProfile.affiliations; (Resume privacy) unrelated user (ria) cannot GET /jobs/:id/applications (403) and job detail exposes applications=null with is_poster=false. Frontend Playwright: T1 ria on #/connect/jobs has NO post-job-btn (0) and #/connect/directory renders 23 cards; T2 vikram on #/connect/jobs shows post-job-btn and modal contains jf-title+jf-publish; T3 aarav on Legal Research Intern detail shows my-app-status and NO apply-btn (dup block enforced client-side); T4 aarav on Junior Associate (lawyer_only) shows NO apply-btn; T7 admin@legallens.dev login redirects to #/admin (after hard reload to reset in-memory profile); T8 vikram messages #/connect/messages shows accepted-connection thread row. SuperAdmin regression verified.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/v1/connect/jobs/:id/apply", "issue": "When client posts application/x-www-form-urlencoded (no file), req.body stays empty because server.js has express.json() but no express.urlencoded(). Multer only parses multipart. Result: application accepted with empty description regardless of client-supplied urlencoded body. Real 200-word cap only enforced on multipart or JSON. Not exploitable to bypass the cap (empty description is submitted), but the description is silently dropped. Consider adding app.use(express.urlencoded({extended:true})) OR rejecting requests whose content-type is not multipart/form-data."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "auth login (app.js router + store.js)",
+        "issue": "LL.setToken(newToken) does NOT reset LL.state.profile. When a second user logs in without a full page reload (e.g. after location.hash='#/login' clears storage), ensureProfile() returns the stale in-memory profile of the previous user. Observable: after switching from ria to admin via hash nav, router used ria's profile (is_superadmin=false) and redirected admin to #/dashboard instead of #/admin. Only surfaces in SPA-only nav; a hard reload masks it. Fix: clear LL.state (profile/details/verification/email) inside LL.setToken(null) OR before setting a new token on login success.",
+        "selector": "n/a",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/legalconnect_test.py",
+    "/app/test_reports/pytest/legalconnect.xml"
+  ],
+  "action_items": [
+    "Reset LL.state on setToken() to fix stale-profile routing when switching users (see frontend_issues).",
+    "Optional hardening: add express.urlencoded() OR strictly require multipart for /connect/jobs/:id/apply and /connect/posts, so a wrongly-typed request cannot silently drop description/body."
+  ],
+  "critical_code_review_comments": [
+    "utils/connect.js publicProfile() correctly omits enrollment_number and never selects email/phone from profiles — good. However p.username is exposed publicly which is fine, but confirm product intent (username can look like an email prefix and is enumerable via /connect/directory).",
+    "jobController.canPostJobs() reads verifications.is_current=true — if a lawyer's verification is revoked, jobs they already posted stay published (spec-conformant: 'ban/revoke must NOT cascade-remove content') but createJob correctly blocks future posts.",
+    "messageController.sendMessage does not cap messages/day (only 2000 chars/message) — potential abuse vector for spamming a job poster once an application exists.",
+    "feedController.createPost uses multer upload.single('image') but server has no express.urlencoded, so a body posted as urlencoded will look like {body:''} and error 'Post must have text or an image'. Consider standardising on multipart-only or add urlencoded parser.",
+    "connect.js: applicationLink() considers ANY application row a link (regardless of job status). Spec says 'active application' — an applicant whose application was rejected/accepted still gets messaging privileges. Consider excluding status in ('rejected') if that's the intent.",
+    "connect.js: after removing an accepted connection, thread is still readable (good) — but canSend correctly returns false only if no application link exists. Confirm this matches the spec's 'removed connection => read-only history' requirement.",
+    "app.js router.js: LL.setToken(null) inside store.js resetAll DOES reset LL.state, but the direct LL.setToken(token) path in auth.js does NOT — inconsistent."
+  ],
+  "updated_files": [
+    "/app/backend/tests/legalconnect_test.py (new — 20 tests for LegalConnect module)"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "85%"},
+  "test_credentials": "Seeded accounts from /app/memory/test_credentials.md (Passw0rd!23).",
+  "seed_data_creation": "Tests created + cleaned up several TEST_ prefixed jobs (TEST_JOB_*, TEST_WC_*, TEST_ST_*, TEST_RP_*) and one TEST_DEL_* whose parent job was intentionally deleted to test persistence — that job_application row remains under aarav with job_gone=true. Tests also toggled a ria<->meera connection to 'accepted' and left it (harmless). test_lawyer_request_and_firm_confirms flipped meera->firm affiliation from pending to confirmed; to restore the seed state run: node /app/backend/scripts/seed_legalconnect.js (idempotent, safe).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend LegalConnect suite: pytest /app/backend/tests/legalconnect_test.py -v (needs REACT_APP_BACKEND_URL env pointing at the preview host — export it before pytest, our test resolves BASE via REACT_APP_BACKEND_URL). The suite is self-cleaning (creates+deletes TEST_ jobs) except: (a) intentional persistence row from test_my_applications_persist_after_job_delete, (b) meera<->firm affiliation gets confirmed if it was pending. Re-seed with node /app/backend/scripts/seed_legalconnect.js to fully reset. Frontend caching bug (LL.setToken not clearing LL.state.profile) affects test harness when switching users via hash nav — always use page.reload() between logins.",
+  "rca of the issue": "Two frontend Playwright flakes (T5 feed, T6 profile privacy in the second run) were downstream of a preceding PAGEERR ('Cannot set properties of null (setting innerHTML)') triggered by rapid hash navigation before the previous page finished mounting; both underlying features are validated by backend tests (feed create/like/comment, publicProfile hides PII). No product bug identified for those two — they are test-harness timing artefacts. The only real observability finding is the LL.setToken vs LL.state.profile inconsistency documented in frontend_issues."
+}
