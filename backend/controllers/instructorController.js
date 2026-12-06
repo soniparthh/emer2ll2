@@ -1,6 +1,7 @@
 const { admin } = require('../config/supabase');
 const { ok, fail } = require('../utils/response');
 const V = require('../utils/validate');
+const DI = require('../utils/deskIndexer');
 const C = require('../utils/constants');
 const { uploadFile, DOC_TYPES, IMAGE_TYPES } = require('../utils/storage');
 
@@ -114,6 +115,7 @@ async function updateCourse(req, res) {
   if (b.thumbnail_url !== undefined) upd.thumbnail_url = b.thumbnail_url;
   const { data, error } = await admin.from('courses').update(upd).eq('id', req.params.id).select().single();
   if (error) return fail(res, 500, 'Update failed', error.message);
+  await DI.safe('course', () => DI.indexCourse(req.params.id));
   return ok(res, { course: data, locked: published }, published ? 'Course updated (title & description are locked after publishing)' : 'Course updated');
 }
 
@@ -131,6 +133,7 @@ async function setStatus(req, res) {
   const status = req.body.status;
   if (!['draft', 'published', 'archived'].includes(status)) return fail(res, 400, 'Invalid status');
   await admin.from('courses').update({ status, updated_at: new Date().toISOString() }).eq('id', req.params.id);
+  await DI.safe('course', () => DI.indexCourse(req.params.id));
   return ok(res, null, `Course ${status}`);
 }
 
@@ -162,6 +165,7 @@ async function addLesson(req, res) {
     resources: Array.isArray(b.resources) ? b.resources : [],
   }).select().single();
   if (error) return fail(res, 500, 'Could not add lesson', error.message);
+  await DI.safe('lesson', () => DI.indexLesson(data.id));
   return ok(res, { lesson: data }, 'Lesson added');
 }
 
@@ -175,6 +179,7 @@ async function updateLesson(req, res) {
   if (b.order_index !== undefined) upd.order_index = b.order_index;
   if (Array.isArray(b.resources)) upd.resources = b.resources;
   await admin.from('lessons').update(upd).eq('id', req.params.lessonId);
+  await DI.safe('lesson', () => DI.indexLesson(req.params.lessonId));
   return ok(res, null, 'Lesson updated');
 }
 
@@ -182,6 +187,7 @@ async function deleteLesson(req, res) {
   const { data: lesson } = await admin.from('lessons').select('*, courses(instructor_id)').eq('id', req.params.lessonId).maybeSingle();
   if (!lesson || lesson.courses.instructor_id !== req.userId) return fail(res, 403, 'Not authorized');
   await admin.from('lessons').delete().eq('id', req.params.lessonId);
+  await DI.safe('lesson', () => DI.removeLesson(req.params.lessonId));
   return ok(res, null, 'Lesson deleted');
 }
 

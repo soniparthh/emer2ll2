@@ -1,5 +1,6 @@
 const { admin } = require('../config/supabase');
 const { ok, fail } = require('../utils/response');
+const DI = require('../utils/deskIndexer');
 
 function badUrl(u) { return u && !/^https?:\/\//i.test(String(u)); }
 
@@ -34,6 +35,7 @@ async function adminCreateBook(req, res) {
   const { data, error } = await admin.from('library_books').insert({ title, author, description, category_id: category_id || null, cover_url, file_url }).select().single();
   if (error) return fail(res, 500, 'Could not add book', error.message);
   await admin.from('admin_audit').insert({ actor_id: req.userId, action: 'library_add_book', target_type: 'book', target_id: data.id });
+  await DI.safe('book', () => DI.indexBook(data.id));
   return ok(res, { book: data }, 'Book added');
 }
 
@@ -52,11 +54,13 @@ async function adminUpdateBook(req, res) {
   const { data, error } = await admin.from('library_books').update(upd).eq('id', req.params.id).select().single();
   if (error) return fail(res, 500, 'Could not update book', error.message);
   await admin.from('admin_audit').insert({ actor_id: req.userId, action: 'library_update_book', target_type: 'book', target_id: req.params.id });
+  await DI.safe('book', () => DI.indexBook(req.params.id));
   return ok(res, { book: data }, 'Book updated');
 }
 
 async function adminDeleteBook(req, res) {
   await admin.from('library_books').delete().eq('id', req.params.id);
   await admin.from('admin_audit').insert({ actor_id: req.userId, action: 'library_delete_book', target_type: 'book', target_id: req.params.id });
+  await DI.safe('book', () => DI.removeBook(req.params.id));
   return ok(res, null, 'Book deleted');
 }

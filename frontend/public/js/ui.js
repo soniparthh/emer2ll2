@@ -82,6 +82,8 @@ LL.shell = function (activeRoute, contentHtml, topbarHtml) {
       ${link('connect/network', 'user-plus', 'My Network')}
       ${link('connect/jobs', 'briefcase', 'Jobs')}
       ${link('connect/messages', 'message-square', 'Messages')}
+      <div class="side-group">LegalDesk</div>
+      ${link('desk', 'scale', 'LawAdvisor')}
       <div class="side-group">LegalLearn</div>
       ${link('learn', 'graduation-cap', 'Courses')}
       ${link('my-learning', 'book-open-check', 'My Learning')}

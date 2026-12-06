@@ -7,7 +7,7 @@ LL.pages.landing = function () {
     { key: 'learn', icon: 'graduation-cap', color: 'var(--learn)', name: 'LegalLearn', desc: 'Courses, Library & Instructor Studio — structured legal education with certificates.', live: true },
     { key: 'connect', icon: 'users', color: 'var(--connect)', name: 'LegalConnect', desc: 'Professional networking, feed, connections, messaging and legal job postings.', live: false },
     { key: 'eyes', icon: 'newspaper', color: 'var(--eyes)', name: 'LegalEyes', desc: 'Live legal news & updates — judgments, legislation, tax, IP and more.', live: false },
-    { key: 'desk', icon: 'scale', color: 'var(--desk)', name: 'LegalDesk', desc: 'AI legal intelligence — research, document summaries, grounded answers.', live: false },
+    { key: 'desk', icon: 'scale', color: 'var(--desk)', name: 'LegalDesk', desc: 'AI legal intelligence — research, document summaries, grounded answers.', live: true },
   ];
   const faqs = [
     ['Is LegalLens really one account for everything?', 'Yes. You register once and set up a single profile. That identity carries across every module — LegalLearn, LegalConnect, LegalEyes and LegalDesk.'],

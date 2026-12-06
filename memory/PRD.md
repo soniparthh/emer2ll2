@@ -79,3 +79,11 @@ Files: backend feedController.js (multi-image createPost, image_urls in listFeed
 
 ## 2026-06 GitHub prep
 - Redacted live keys from memory/RECOVERY_NOTE.md; added **/.env to .gitignore; git history reset to a single clean commit (0 secrets in history). backend/.env untouched and untracked.
+
+## LegalDesk (LawAdvisor) — built
+- Module: LegalDesk; AI persona "LawAdvisor" (provider hidden). Gemini via REST from backend only (text gemini-3-flash-preview, embeddings gemini-embedding-001 @768). Model constants in backend/utils/gemini.js.
+- Tables: desk_chats, desk_messages, desk_documents, desk_doc_chunks, desk_chat_documents, desk_knowledge (service-role only), desk_usage. RLS forced, owner-only; no superadmin access. Private bucket legaldesk-docs.
+- RAG: legal_ref (13 notes) + published & authorised courses/lessons + library books (text only) + attached user docs. Daily cap via DESK_DAILY_LIMIT (20) with refund on failure. Re-index hooks in instructor/admin/library controllers.
+- UI: #/desk — chat history (search/rename/delete), conversation with copy/copy chat/reuse/regenerate, My Documents (upload/status/attach/delete), empty state with 4 suggestions, disclaimer. Sidebar group, dashboard tile, landing marked live.
+- Verified by curl (a–f) + one UI run. Recovery: memory/LEGALDESK_RECOVERY_NOTE.md.
+- Backlog: streaming answers, source/citation cards, LegalEyes 'news' source_type, Hindi UI.

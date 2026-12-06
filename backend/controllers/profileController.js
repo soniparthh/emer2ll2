@@ -210,6 +210,7 @@ async function uploadAvatar(req, res) {
 
 async function deleteAccount(req, res) {
   const uid = req.userId;
+  try { await require('../utils/deskIndexer').removeUserDocs(uid); } catch (e) { console.error('[legaldesk] storage cleanup', e.message); }
   await admin.from('profiles').delete().eq('id', uid);
   await admin.auth.admin.deleteUser(uid);
   return ok(res, null, 'Account deleted');

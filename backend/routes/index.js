@@ -21,6 +21,7 @@ const connect = require('../controllers/connectController');
 const job = require('../controllers/jobController');
 const message = require('../controllers/messageController');
 const feed = require('../controllers/feedController');
+const desk = require('../controllers/deskController');
 
 // ---------- Public ----------
 router.get('/health', (req, res) => res.json({ status: 'success', message: 'LegalLens API up', data: { ts: Date.now() } }));
@@ -145,6 +146,20 @@ router.delete('/connect/posts/:id', requireAuth, requireProfile, feed.deletePost
 router.post('/connect/posts/:id/like', requireAuth, requireProfile, feed.toggleLike);
 router.get('/connect/posts/:id/comments', requireAuth, requireProfile, feed.listComments);
 router.post('/connect/posts/:id/comments', requireAuth, requireProfile, feed.addComment);
+
+// ---------- LegalDesk (LawAdvisor) ----------
+router.get('/desk/usage', requireAuth, requireProfile, desk.usage);
+router.get('/desk/chats', requireAuth, requireProfile, desk.listChats);
+router.post('/desk/chats', requireAuth, requireProfile, desk.createChat);
+router.get('/desk/chats/:id', requireAuth, requireProfile, desk.getChat);
+router.put('/desk/chats/:id', requireAuth, requireProfile, desk.renameChat);
+router.delete('/desk/chats/:id', requireAuth, requireProfile, desk.deleteChat);
+router.post('/desk/chats/:id/messages', requireAuth, requireProfile, desk.ask);
+router.post('/desk/chats/:id/regenerate', requireAuth, requireProfile, desk.regenerate);
+router.post('/desk/chats/:id/documents', requireAuth, requireProfile, desk.setChatDocuments);
+router.get('/desk/documents', requireAuth, requireProfile, desk.listDocuments);
+router.post('/desk/documents', requireAuth, requireProfile, upload.single('file'), desk.uploadDocument);
+router.delete('/desk/documents/:id', requireAuth, requireProfile, desk.deleteDocument);
 
 // ---------- Shared: dashboard, bookmarks, notifications ----------
 router.get('/dashboard', requireAuth, requireProfile, shared.dashboard);

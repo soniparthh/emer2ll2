@@ -48,6 +48,8 @@ LL.router = async function () {
     return LL.pages.connect(parts.slice(1));
   }
 
+  if (route === 'desk') return LL.pages.desk(parts.slice(1));
+
   // update unread badge lazily
   try { const n = await LL.get('/notifications'); LL.state.unread = n.unread; } catch (e) {}
 

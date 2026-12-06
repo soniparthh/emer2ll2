@@ -1,6 +1,7 @@
 const { admin } = require('../config/supabase');
 const { ok, fail } = require('../utils/response');
 const { uploadFile, IMAGE_TYPES } = require('../utils/storage');
+const DI = require('../utils/deskIndexer');
 
 async function audit(actorId, action, targetType, targetId, detail) {
   await admin.from('admin_audit').insert({ actor_id: actorId, action, target_type: targetType, target_id: targetId ? String(targetId) : null, detail: detail || {} });
@@ -112,6 +113,7 @@ async function archiveCourse(req, res) {
   const { data: c } = await admin.from('courses').select('title').eq('id', req.params.id).maybeSingle();
   await admin.from('courses').update({ status: 'archived', updated_at: new Date().toISOString() }).eq('id', req.params.id);
   await audit(req.userId, 'archive_course', 'course', req.params.id, { title: c ? c.title : null });
+  await DI.safe('course', () => DI.removeCourse(req.params.id));
   return ok(res, null, 'Course archived');
 }
 
@@ -126,6 +128,7 @@ async function deleteCourse(req, res) {
   const { data: c } = await admin.from('courses').select('title').eq('id', req.params.id).maybeSingle();
   await admin.from('courses').delete().eq('id', req.params.id);
   await audit(req.userId, 'delete_course', 'course', req.params.id, { title: c ? c.title : null });
+  await DI.safe('course', () => DI.removeCourse(req.params.id));
   return ok(res, null, 'Course permanently deleted');
 }
 
@@ -165,11 +168,13 @@ async function bulkCourses(req, res) {
   if (action === 'archive') {
     await admin.from('courses').update({ status: 'archived', updated_at: new Date().toISOString() }).in('id', ids);
     await audit(req.userId, 'bulk_archive_courses', 'course', null, { count: ids.length });
+    for (const id of ids) await DI.safe('course', () => DI.removeCourse(id));
     return ok(res, { affected: ids.length }, `${ids.length} course(s) archived`);
   }
   if (action === 'delete') {
     await admin.from('courses').delete().in('id', ids);
     await audit(req.userId, 'bulk_delete_courses', 'course', null, { count: ids.length });
+    for (const id of ids) await DI.safe('course', () => DI.removeCourse(id));
     return ok(res, { affected: ids.length }, `${ids.length} course(s) deleted`);
   }
   return fail(res, 400, 'Invalid bulk action');

@@ -24,6 +24,7 @@ LL.pages.dashboard = async function () {
         </div></div>` : '';
 
   const modTiles = [
+    ['desk', 'scale', 'LegalDesk', 'Ask LawAdvisor · AI legal research', 'var(--desk)', true],
     ['learn', 'graduation-cap', 'LegalLearn', 'Courses & certificates', 'var(--learn)', true],
     ['library', 'library', 'Library', 'Legal resources', 'var(--learn)', true],
     ['certificates', 'award', 'Certificates', 'Your achievements', 'var(--gold)', true],
