@@ -18,8 +18,14 @@ async function stats(req, res) {
     c('certificates'),
     c('library_books'),
   ]);
-  // modules not yet built in this phase
-  const stats = { users, courses, jobs: 0, pending_verifications: pendingVerif, pending_instructors: pendingInst, banned, articles: 0, posts: 0, certificates: certs, books };
+  const day = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+  const [jobs, posts, deskChats, deskDocs, deskKnowledge, usageRows] = await Promise.all([
+    c('jobs'), c('posts'), c('desk_chats'), c('desk_documents'), c('desk_knowledge'),
+    admin.from('desk_usage').select('count').eq('day', day),
+  ]);
+  const deskToday = (usageRows.data || []).reduce((a, r) => a + (r.count || 0), 0);
+  // LegalEyes is not built yet. LegalDesk figures are counts only, never content.
+  const stats = { users, courses, jobs, pending_verifications: pendingVerif, pending_instructors: pendingInst, banned, articles: 0, posts, certificates: certs, books, desk_chats: deskChats, desk_documents: deskDocs, desk_knowledge: deskKnowledge, desk_questions_today: deskToday, desk_active_users_today: (usageRows.data || []).length };
   const { data: recent } = await admin.from('admin_audit').select('*').order('created_at', { ascending: false }).limit(10);
   const actorIds = [...new Set((recent || []).map((r) => r.actor_id).filter(Boolean))];
   const { data: actors } = await admin.from('profiles').select('id,full_name').in('id', actorIds.length ? actorIds : ['00000000-0000-0000-0000-000000000000']);
@@ -77,8 +83,12 @@ async function getUserDetail(req, res) {
   const { data: courses } = await admin.from('courses').select('id,title,status,student_count').eq('instructor_id', id);
   const { count: enrolledCount } = await admin.from('enrollments').select('id', { count: 'exact', head: true }).eq('user_id', id);
   const { count: certCount } = await admin.from('certificates').select('id', { count: 'exact', head: true }).eq('user_id', id);
-  // Privacy: message / LegalDesk content is NEVER exposed — metadata only (modules not built => 0)
-  const metadata = { messages_sent: 0, legaldesk_chats: 0, posts: 0, jobs: 0 };
+  // Privacy: message / LegalDesk content is NEVER exposed — counts only
+  const cnt = async (t, col) => (await admin.from(t).select('id', { count: 'exact', head: true }).eq(col, id)).count || 0;
+  const [messages_sent, legaldesk_chats, legaldesk_documents, posts, jobs] = await Promise.all([
+    cnt('messages', 'sender_id'), cnt('desk_chats', 'user_id'), cnt('desk_documents', 'user_id'), cnt('posts', 'author_id'), cnt('jobs', 'poster_id'),
+  ]);
+  const metadata = { messages_sent, legaldesk_chats, legaldesk_documents, posts, jobs };
   return ok(res, { profile, details, verification: verification || null, instructor_application: instructorApp || null, courses: courses || [], stats: { enrolled: enrolledCount || 0, certificates: certCount || 0 }, metadata });
 }
 
@@ -144,7 +154,19 @@ async function listAudit(req, res) {
   return ok(res, { audit: rows });
 }
 
-module.exports = { stats, listVerifications, listInstructorApps, listUsers, listBanned, getUserDetail, removeInstructor, toggleBan, listCourses, archiveCourse, unarchiveCourse, deleteCourse, listAudit, bulkBanUsers, bulkCourses, uploadAsset };
+module.exports = { stats, listVerifications, listInstructorApps, listUsers, listBanned, getUserDetail, removeInstructor, toggleBan, listCourses, archiveCourse, unarchiveCourse, deleteCourse, listAudit, bulkBanUsers, bulkCourses, uploadAsset, reindexDesk };
+
+// Rebuild LegalDesk platform knowledge (text fields only). Never touches user chats or documents.
+async function reindexDesk(req, res) {
+  try {
+    const r = await DI.indexAll();
+    await audit(req.userId, 'legaldesk_reindex', 'legaldesk', null, { rows: r.rows });
+    return ok(res, r, `LegalDesk knowledge re-indexed (${r.rows} chunks)`);
+  } catch (e) {
+    console.error('[legaldesk-reindex]', e.message);
+    return fail(res, 500, 'Re-indexing failed. Please try again.');
+  }
+}
 
 // ---------- Bulk moderation ----------
 async function bulkBanUsers(req, res) {

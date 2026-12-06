@@ -73,7 +73,7 @@ async function attachedDocs(uid, chatId) {
 async function getChat(req, res) {
   const chat = await ownedChat(req.userId, req.params.id);
   if (!chat) return fail(res, 404, 'Chat not found');
-  const { data: messages } = await admin.from('desk_messages').select('id, role, content, created_at').eq('chat_id', chat.id).eq('user_id', req.userId).order('created_at', { ascending: true });
+  const { data: messages } = await admin.from('desk_messages').select('id, role, content, meta, created_at').eq('chat_id', chat.id).eq('user_id', req.userId).order('created_at', { ascending: true });
   return ok(res, { chat, messages: messages || [], documents: await attachedDocs(req.userId, chat.id) });
 }
 
@@ -113,8 +113,9 @@ async function buildContext(uid, chatId, question) {
   const { data: kHits, error: kErr } = await admin.rpc('desk_match_knowledge', { query_embedding: vec, allowed_course_ids: courseIds, open_types: OPEN_TYPES, match_count: 6, min_similarity: MIN_SIM_PLATFORM });
   if (kErr) throw new Error('Knowledge search failed: ' + kErr.message);
   (kHits || []).forEach((k) => push(k.source_type === 'legal_ref' ? `LegalLens legal reference: ${k.title}` : k.title, k.content));
+  const courseHits = [...new Set((kHits || []).filter((k) => k.course_id && k.similarity >= 0.65).map((k) => k.course_id))];
 
-  return { blocks, docs: readyDocs.map((d) => d.filename), unreadable: docs.filter((d) => d.status !== 'ready').map((d) => d.filename) };
+  return { blocks, courseHits, docs: readyDocs.map((d) => d.filename), unreadable: docs.filter((d) => d.status !== 'ready').map((d) => d.filename) };
 }
 
 function profileLine(profile) {
@@ -122,19 +123,54 @@ function profileLine(profile) {
   return `The current user is ${who}.`;
 }
 
+const LANGS = ['en', 'hi', 'hinglish'];
+const LANG_RULE = {
+  en: 'Answer language: the user has chosen English for every answer. Reply in English.',
+  hi: 'Answer language: the user has chosen Hindi for every answer. Reply in Hindi using Devanagari script, keeping Act names, section numbers and case names in English.',
+  hinglish: 'Answer language: the user has chosen Hinglish for every answer. Reply in Hinglish (Hindi written in Roman script, naturally mixed with English), keeping Act names, section numbers and case names in English.',
+};
+const COURSE_INTENT_RE = /(course|courses|learn|study|lesson|legallearn|सीख|कोर्स|padh|seekh)/i;
+
+async function getLang(uid) {
+  const { data } = await admin.from('desk_prefs').select('language').eq('user_id', uid).maybeSingle();
+  return data && LANGS.includes(data.language) ? data.language : 'en';
+}
+
+async function publishedCatalog() {
+  const { data } = await admin.from('courses').select('id, title, description, thumbnail_url, access_type').eq('status', 'published').order('created_at', { ascending: false }).limit(40);
+  return data || [];
+}
+
+// Course cards: published courses named in the answer, plus strongly matching courses when the user asked about learning.
+async function courseCards(uid, question, text, catalog, hitIds) {
+  const lower = text.toLowerCase();
+  const picked = catalog.filter((c) => c.title.length >= 6 && lower.includes(c.title.toLowerCase()));
+  if (COURSE_INTENT_RE.test(question)) hitIds.forEach((id) => { const c = catalog.find((x) => x.id === id); if (c && !picked.includes(c)) picked.push(c); });
+  if (!picked.length) return [];
+  const top = picked.slice(0, 3);
+  const { data: enr } = await admin.from('enrollments').select('course_id').eq('user_id', uid).in('course_id', top.map((c) => c.id));
+  const en = new Set((enr || []).map((e) => e.course_id));
+  return top.map((c) => ({ id: c.id, title: c.title, description: (c.description || '').slice(0, 140), thumbnail_url: c.thumbnail_url, access_type: c.access_type, enrolled: en.has(c.id) }));
+}
+
 async function answer(uid, profile, chatId, question, history) {
-  const ctx = await buildContext(uid, chatId, question);
+  const [ctx, lang, catalog] = await Promise.all([buildContext(uid, chatId, question), getLang(uid), publishedCatalog()]);
   const refText = ctx.blocks.length
     ? `<<<REFERENCE_MATERIAL>>>\n${ctx.blocks.join('\n\n')}\n<<<END_REFERENCE_MATERIAL>>>`
     : '<<<REFERENCE_MATERIAL>>>\n(No matching LegalLens reference material was found for this question.)\n<<<END_REFERENCE_MATERIAL>>>';
   let attachNote = ctx.docs.length ? `Documents attached to this chat: ${ctx.docs.join(', ')}.` : 'No readable documents are attached to this chat.';
   if (ctx.unreadable.length) attachNote += ` These attached documents could not be read or are still processing, so their content is NOT available: ${ctx.unreadable.join(', ')}. If the user asks about them, say so clearly and do not describe other reference material as if it were that document.`;
+  const catalogText = catalog.length
+    ? `LegalLearn catalog (published courses; recommend only these, by exact title, and never invent course names): ${catalog.map((c) => `"${c.title}" (${c.access_type === 'free_open' ? 'Free' : 'Restricted'})`).join('; ')}.`
+    : 'There are currently no published LegalLearn courses. Do not recommend any LegalLearn course by name.';
   const contents = history.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
-  contents.push({ role: 'user', parts: [{ text: `${profileLine(profile)} ${attachNote}\n\n${refText}\n\nUser question:\n${question}` }] });
+  contents.push({ role: 'user', parts: [{ text: `${profileLine(profile)} ${attachNote}\n${catalogText}\n${LANG_RULE[lang]}\n\n${refText}\n\nUser question:\n${question}` }] });
   const text = await G.generate({ system: SYSTEM_PROMPT, contents });
   const clean = text.replace(/<[^>]+>/g, '').replace(/^#{1,6}\s*/gm, '').trim().slice(0, 12000);
   if (!clean) throw new Error('Empty after validation');
-  return clean;
+  let courses = [];
+  try { courses = await courseCards(uid, question, clean, catalog, ctx.courseHits); } catch (e) { console.error('[legaldesk-courses]', e.message); }
+  return { text: clean, courses };
 }
 
 function validateQuestion(raw) {
@@ -171,13 +207,13 @@ async function ask(req, res) {
   if (err) return fail(res, 400, err);
   if (!(await consumeOrReject(uid, res))) return;
 
-  let text;
-  try { text = await answer(uid, req.profile, chat.id, q, await recentHistory(uid, chat.id)); }
+  let out;
+  try { out = await answer(uid, req.profile, chat.id, q, await recentHistory(uid, chat.id)); }
   catch (e) { console.error('[legaldesk-ask]', e.message); await refund(uid); return fail(res, 502, GENERIC_ERR); }
 
   const t0 = Date.now();
-  const { data: userMsg } = await admin.from('desk_messages').insert({ chat_id: chat.id, user_id: uid, role: 'user', content: q, created_at: new Date(t0).toISOString() }).select('id, role, content, created_at').single();
-  const { data: botMsg } = await admin.from('desk_messages').insert({ chat_id: chat.id, user_id: uid, role: 'assistant', content: text, created_at: new Date(t0 + 1).toISOString() }).select('id, role, content, created_at').single();
+  const { data: userMsg } = await admin.from('desk_messages').insert({ chat_id: chat.id, user_id: uid, role: 'user', content: q, created_at: new Date(t0).toISOString() }).select('id, role, content, meta, created_at').single();
+  const { data: botMsg } = await admin.from('desk_messages').insert({ chat_id: chat.id, user_id: uid, role: 'assistant', content: out.text, meta: out.courses.length ? { courses: out.courses } : null, created_at: new Date(t0 + 1).toISOString() }).select('id, role, content, meta, created_at').single();
   const upd = { updated_at: nowIso() };
   if (chat.title === 'New chat') upd.title = q.replace(/\s+/g, ' ').slice(0, 60);
   await admin.from('desk_chats').update(upd).eq('id', chat.id).eq('user_id', uid);
@@ -193,16 +229,26 @@ async function regenerate(req, res) {
   if (!bot || bot.role !== 'assistant' || !user || user.role !== 'user') return fail(res, 400, 'Nothing to regenerate yet');
   if (!(await consumeOrReject(uid, res))) return;
 
-  let text;
-  try { text = await answer(uid, req.profile, chat.id, user.content, await recentHistory(uid, chat.id, user.created_at)); }
+  let out;
+  try { out = await answer(uid, req.profile, chat.id, user.content, await recentHistory(uid, chat.id, user.created_at)); }
   catch (e) { console.error('[legaldesk-regen]', e.message); await refund(uid); return fail(res, 502, GENERIC_ERR); }
 
-  const { data: botMsg } = await admin.from('desk_messages').update({ content: text }).eq('id', bot.id).eq('user_id', uid).select('id, role, content, created_at').single();
+  const { data: botMsg } = await admin.from('desk_messages').update({ content: out.text, meta: out.courses.length ? { courses: out.courses } : null }).eq('id', bot.id).eq('user_id', uid).select('id, role, content, meta, created_at').single();
   await admin.from('desk_chats').update({ updated_at: nowIso() }).eq('id', chat.id).eq('user_id', uid);
   return ok(res, { assistant_message: botMsg, usage: await usageToday(uid) });
 }
 
 async function usage(req, res) { return ok(res, await usageToday(req.userId)); }
+
+async function getPrefs(req, res) { return ok(res, { language: await getLang(req.userId) }); }
+
+async function setPrefs(req, res) {
+  const language = req.body.language;
+  if (!LANGS.includes(language)) return fail(res, 400, 'Language must be en, hi or hinglish');
+  const { error } = await admin.from('desk_prefs').upsert({ user_id: req.userId, language, updated_at: nowIso() });
+  if (error) return fail(res, 500, 'Could not save preference');
+  return ok(res, { language }, 'Language updated');
+}
 
 // ---------- Documents ----------
 async function listDocuments(req, res) {
@@ -258,4 +304,4 @@ async function setChatDocuments(req, res) {
   return ok(res, { documents: await attachedDocs(uid, chat.id) }, 'Attachments updated');
 }
 
-module.exports = { listChats, createChat, renameChat, deleteChat, getChat, ask, regenerate, usage, listDocuments, uploadDocument, deleteDocument, setChatDocuments };
+module.exports = { listChats, createChat, renameChat, deleteChat, getChat, ask, regenerate, usage, getPrefs, setPrefs, listDocuments, uploadDocument, deleteDocument, setChatDocuments };

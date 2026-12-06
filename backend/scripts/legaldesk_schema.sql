@@ -62,6 +62,16 @@ create table if not exists public.desk_knowledge (
   unique (source_type, source_id, chunk_index)
 );
 
+-- (idempotent) per-message metadata, e.g. suggested course cards
+alter table public.desk_messages add column if not exists meta jsonb;
+
+-- Per-user LegalDesk preferences (answer language).
+create table if not exists public.desk_prefs (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  language text not null default 'en' check (language in ('en','hi','hinglish')),
+  updated_at timestamptz default now()
+);
+
 create table if not exists public.desk_usage (
   user_id uuid not null references public.profiles(id) on delete cascade,
   day date not null,
@@ -81,7 +91,7 @@ create index if not exists desk_knowledge_emb_idx on public.desk_knowledge using
 do $$
 declare t text;
 begin
-  for t in select unnest(array['desk_chats','desk_messages','desk_documents','desk_doc_chunks','desk_chat_documents','desk_knowledge','desk_usage']) loop
+  for t in select unnest(array['desk_chats','desk_messages','desk_documents','desk_doc_chunks','desk_chat_documents','desk_knowledge','desk_usage','desk_prefs']) loop
     execute format('alter table public.%I enable row level security;', t);
     execute format('alter table public.%I force row level security;', t);
   end loop;
@@ -102,6 +112,7 @@ create policy desk_documents_own on public.desk_documents for all using (user_id
 create policy desk_doc_chunks_own on public.desk_doc_chunks for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy desk_chat_documents_own on public.desk_chat_documents for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy desk_usage_own_sel on public.desk_usage for select using (user_id = auth.uid());
+create policy desk_prefs_own on public.desk_prefs for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 -- desk_knowledge: RLS on, NO policies (service role only).
 
 -- ============ Vector search (allowed-ids passed in; invoker rights) ============

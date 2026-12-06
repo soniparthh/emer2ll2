@@ -103,6 +103,7 @@ router.post('/admin/courses/:id/archive', requireAuth, requireProfile, requireSu
 router.post('/admin/courses/:id/unarchive', requireAuth, requireProfile, requireSuperadmin, adminC.unarchiveCourse);
 router.delete('/admin/courses/:id', requireAuth, requireProfile, requireSuperadmin, adminC.deleteCourse);
 router.get('/admin/audit', requireAuth, requireProfile, requireSuperadmin, adminC.listAudit);
+router.post('/admin/desk/reindex', requireAuth, requireProfile, requireSuperadmin, adminC.reindexDesk);
 router.put('/library/books/:id', requireAuth, requireProfile, requireSuperadmin, library.adminUpdateBook);
 router.delete('/library/books/:id', requireAuth, requireProfile, requireSuperadmin, library.adminDeleteBook);
 
@@ -149,6 +150,8 @@ router.post('/connect/posts/:id/comments', requireAuth, requireProfile, feed.add
 
 // ---------- LegalDesk (LawAdvisor) ----------
 router.get('/desk/usage', requireAuth, requireProfile, desk.usage);
+router.get('/desk/prefs', requireAuth, requireProfile, desk.getPrefs);
+router.put('/desk/prefs', requireAuth, requireProfile, desk.setPrefs);
 router.get('/desk/chats', requireAuth, requireProfile, desk.listChats);
 router.post('/desk/chats', requireAuth, requireProfile, desk.createChat);
 router.get('/desk/chats/:id', requireAuth, requireProfile, desk.getChat);

@@ -63,6 +63,15 @@ function dkStyles() {
   .dk-attached{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
   .dk-attached span{font-size:12px;padding:3px 9px;border-radius:999px;background:rgba(139,92,246,.14);color:#C9B8FF;display:inline-flex;gap:5px;align-items:center}
   .dk-attached svg{width:12px;height:12px}
+  .dk-lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;gap:2px}
+  .dk-lang button{background:none;border:0;color:var(--ink-soft);font:inherit;font-size:12px;padding:4px 10px;border-radius:999px;cursor:pointer;transition:background-color .15s,color .15s}
+  .dk-lang button.on{background:var(--gold);color:#1a1205;font-weight:600}
+  .dk-courses{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:10px}
+  .dk-course{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:rgba(23,165,116,.06);cursor:pointer;transition:border-color .15s,transform .15s}
+  .dk-course:hover{border-color:var(--green-bright);transform:translateY(-2px)}
+  .dk-course img{width:54px;height:54px;border-radius:8px;object-fit:cover;flex-shrink:0}
+  .dk-exp{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,0.02);color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s}
+  .dk-exp:hover{border-color:var(--gold)} .dk-exp svg{width:20px;height:20px;color:var(--gold-bright)}
   @media (max-width:1100px){.dk-wrap{grid-template-columns:1fr;height:auto}.dk-col{min-height:200px}.dk-main{min-height:70vh;order:-1}.dk-sug{grid-template-columns:1fr}.dk-empty h1{font-size:34px}}
   `;
   document.head.appendChild(s);
@@ -101,14 +110,34 @@ LL.pages.desk = async function (parts) {
   D.messages = []; D.attached = []; D.pending = null;
   LL.shell('desk', `<div class="spinner"></div>`, `<h2 style="margin:0">LegalDesk</h2>`);
   try {
-    const [c, d, u] = await Promise.all([LL.get('/desk/chats'), LL.get('/desk/documents'), LL.get('/desk/usage')]);
-    D.chats = c.chats; D.docs = d.documents; D.usage = u;
+    const [c, d, u, pr] = await Promise.all([LL.get('/desk/chats'), LL.get('/desk/documents'), LL.get('/desk/usage'), LL.get('/desk/prefs')]);
+    D.chats = c.chats; D.docs = d.documents; D.usage = u; D.lang = pr.language;
     if (D.chatId) {
       try { const r = await LL.get('/desk/chats/' + D.chatId); D.messages = r.messages; D.attached = r.documents.map((x) => x.id); }
       catch (e) { LL.toast('Chat not found', 'err'); return LL.go('#/desk'); }
     }
   } catch (e) { LL.toast(e.message || 'Could not load LegalDesk', 'err'); }
   dkRender();
+  if (D.prefill && !D.chatId) { const q = D.prefill; D.prefill = null; LL.deskAct.send(q); }
+};
+
+// Open LegalDesk with a question from anywhere in LegalLens (lesson, book, dashboard…).
+LL.askDesk = function (question) {
+  LL.desk.prefill = String(question || '').slice(0, 2000);
+  LL.desk.attached = [];
+  if (location.hash === '#/desk') LL.pages.desk([]); else LL.go('#/desk');
+};
+
+// Dashboard widget: fill recent LegalDesk chats.
+LL.deskDashRecent = async function () {
+  const box = LL.$('#dash-desk-recent'); if (!box) return;
+  try {
+    const { chats } = await LL.get('/desk/chats');
+    box.innerHTML = chats.length
+      ? chats.slice(0, 3).map((c) => `<div class="side-link" data-testid="dash-desk-chat" style="padding:8px 10px" onclick="LL.go('#/desk/${c.id}')"><i data-lucide="message-square-text"></i><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${LL.esc(c.title)}</span></div>`).join('')
+      : '<div class="muted" style="font-size:13px">No chats yet. Your LawAdvisor conversations will appear here.</div>';
+    LL.icons();
+  } catch (e) { box.innerHTML = ''; }
 };
 
 function dkRender() {
@@ -126,9 +155,10 @@ function dkRender() {
         <div style="display:flex;align-items:center;gap:10px;min-width:0"><div class="dk-av"><i data-lucide="scale"></i></div>
           <div style="min-width:0"><b data-testid="desk-chat-title" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${LL.esc(chat ? chat.title : 'LawAdvisor')}</b>
           <span style="font-size:12px;color:var(--ink-faint)">Legal research assistant · Indian law</span></div></div>
-        <div style="display:flex;gap:8px;align-items:center">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+          <div class="dk-lang" data-testid="desk-lang-switch" title="Answer language">${[['en', 'English'], ['hi', 'हिंदी'], ['hinglish', 'Hinglish']].map(([k, l]) => `<button class="${(D.lang || 'en') === k ? 'on' : ''}" data-testid="desk-lang-${k}" onclick="LL.deskAct.setLang('${k}')">${l}</button>`).join('')}</div>
           <span class="dk-pill" data-testid="desk-usage">${dkUsageText()}</span>
-          ${D.messages.length ? `<button class="dk-ib" data-testid="desk-copy-chat" onclick="LL.deskAct.copyChat()" title="Copy whole conversation"><i data-lucide="clipboard-copy"></i>Copy chat</button>` : ''}
+          ${D.messages.length ? `<button class="dk-ib" data-testid="desk-copy-chat" onclick="LL.deskAct.copyChat()" title="Copy whole conversation"><i data-lucide="clipboard-copy"></i>Copy chat</button><button class="dk-ib" data-testid="desk-export-chat" onclick="LL.deskAct.exportChat()" title="Download or save to Google Drive"><i data-lucide="download"></i>Export</button>` : ''}
         </div>
       </div>
       <div class="dk-scroll" id="dk-scroll" style="display:flex;flex-direction:column">${D.messages.length || D.pending ? `<div class="dk-msgs" id="dk-msgs">${dkMessages()}</div>` : dkEmpty()}</div>
@@ -190,12 +220,55 @@ function dkMessages() {
     ? `<div class="dk-row user" data-testid="desk-msg-user"><div style="max-width:78%;display:flex;flex-direction:column;align-items:flex-end"><div class="dk-bub" style="max-width:100%">${LL.esc(m.content)}</div>
         <div class="dk-acts"><button class="dk-ib" data-testid="desk-copy-msg" onclick="LL.deskAct.copy(${i})"><i data-lucide="copy"></i>Copy</button><button class="dk-ib" data-testid="desk-edit-msg" title="Put this question back in the box" onclick="LL.deskAct.reuse(${i})"><i data-lucide="corner-down-left"></i>Reuse</button></div></div></div>`
     : `<div class="dk-row bot" data-testid="desk-msg-assistant"><div class="dk-av"><i data-lucide="scale"></i></div><div style="max-width:78%;min-width:0"><div class="dk-bub" style="max-width:100%">${dkFormat(m.content)}</div>
-        <div class="dk-acts"><button class="dk-ib" data-testid="desk-copy-msg" onclick="LL.deskAct.copy(${i})"><i data-lucide="copy"></i>Copy</button>${i === lastBot && !D.busy ? `<button class="dk-ib" data-testid="desk-regenerate" onclick="LL.deskAct.regenerate()"><i data-lucide="refresh-cw"></i>Regenerate</button>` : ''}</div></div></div>`).join('');
+        ${dkCourseCards(m)}
+        <div class="dk-acts"><button class="dk-ib" data-testid="desk-copy-msg" onclick="LL.deskAct.copy(${i})"><i data-lucide="copy"></i>Copy</button><button class="dk-ib" data-testid="desk-export-msg" onclick="LL.deskAct.exportMsg(${i})"><i data-lucide="download"></i>Download</button>${i === lastBot && !D.busy ? `<button class="dk-ib" data-testid="desk-regenerate" onclick="LL.deskAct.regenerate()"><i data-lucide="refresh-cw"></i>Regenerate</button>` : ''}</div></div></div>`).join('');
   const p = D.pending;
   if (p && p.state === 'typing') html += `<div class="dk-row bot" data-testid="desk-typing"><div class="dk-av"><i data-lucide="scale"></i></div><div class="dk-bub"><span class="dk-dots"><span></span><span></span><span></span></span><span style="font-size:12px;color:var(--ink-faint);margin-left:6px">LawAdvisor is researching…</span></div></div>`;
   if (p && p.state === 'error') html += `<div class="dk-row bot" data-testid="desk-error"><div class="dk-av"><i data-lucide="alert-triangle"></i></div><div class="dk-bub dk-err">${LL.esc(p.message)}<div style="margin-top:10px"><button class="btn btn-ghost btn-sm" data-testid="desk-retry" onclick="LL.deskAct.retry()"><i data-lucide="rotate-ccw"></i>Retry</button></div></div></div>`;
   if (p && p.state === 'cap') html += `<div class="dk-row bot" data-testid="desk-cap"><div class="dk-av"><i data-lucide="hourglass"></i></div><div class="dk-bub dk-err"><b>Daily limit reached.</b><br>${LL.esc(p.message)}<div style="font-size:12px;margin-top:6px;color:var(--ink-soft)">Questions remaining today: ${LL.desk.usage ? LL.desk.usage.remaining : 0}</div></div></div>`;
   return html;
+}
+
+function dkCourseCards(m) {
+  const list = (m.meta && m.meta.courses) || [];
+  if (!list.length) return '';
+  return `<div class="dk-courses" data-testid="desk-course-cards">${list.map((c) => `<div class="dk-course" data-testid="desk-course-card" onclick="LL.go('#/course/${c.id}')">
+    <img src="${LL.esc(c.thumbnail_url || LL.ASSETS.hero)}" alt="" onerror="this.style.display='none'">
+    <div style="min-width:0"><div style="font-size:10.5px;color:var(--green-bright);text-transform:uppercase;letter-spacing:.4px;font-weight:600">LegalLearn course</div>
+      <b style="display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${LL.esc(c.title)}</b>
+      <span style="font-size:11.5px;color:var(--ink-faint)">${c.enrolled ? 'Enrolled · Continue' : c.access_type === 'free_open' ? 'Free · View course' : 'Restricted · View course'}</span></div></div>`).join('')}</div>`;
+}
+
+// ---------- Export (PDF / Word) + Save to Google Drive (download, then open Drive) ----------
+const dkPlain = (t) => String(t || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^\s*[-*]\s+/gm, '• ');
+const dkSlug = (t) => (String(t || 'legaldesk').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'legaldesk');
+
+function dkPdf(name, title, items) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const W = doc.internal.pageSize.getWidth(); const H = doc.internal.pageSize.getHeight(); const M = 48; let y = 60;
+  const line = (text, size, bold, rgb) => {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(rgb[0], rgb[1], rgb[2]);
+    doc.splitTextToSize(text, W - 2 * M).forEach((l) => { if (y > H - 50) { doc.addPage(); y = 60; } doc.text(l, M, y); y += size * 1.45; });
+  };
+  line('LegalLens · LegalDesk', 10, true, [150, 120, 30]);
+  line(title, 17, true, [20, 20, 20]); y += 6;
+  items.forEach((m) => {
+    line(m.role === 'user' ? 'You' : 'LawAdvisor', 11, true, [150, 120, 30]);
+    dkPlain(m.content).split('\n').forEach((p) => { if (p.trim()) line(p, 10.5, false, [40, 40, 40]); else y += 5; });
+    y += 10;
+  });
+  line(DK_DISCLAIMER, 8.5, false, [120, 120, 120]);
+  doc.save(name + '.pdf');
+}
+
+function dkWord(name, title, items) {
+  const body = items.map((m) => `<p style="color:#96781e"><b>${m.role === 'user' ? 'You' : 'LawAdvisor'}</b></p>${m.role === 'user' ? `<p>${LL.esc(m.content)}</p>` : dkFormat(m.content)}`).join('<br>');
+  const html = `<html><head><meta charset="utf-8"><title>${LL.esc(title)}</title></head><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt"><p style="color:#96781e"><b>LegalLens · LegalDesk</b></p><h2>${LL.esc(title)}</h2>${body}<p style="color:#888;font-size:9pt">${DK_DISCLAIMER}</p></body></html>`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/msword' }));
+  a.download = name + '.doc'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
 function dkAttachedChips() {
@@ -311,6 +384,48 @@ LL.deskAct = {
     }
     D.busy = false;
     dkRefresh(['msgs', 'usage']);
+  },
+
+  async setLang(lang) {
+    const D = LL.desk; if (D.lang === lang) return;
+    try {
+      await LL.put('/desk/prefs', { language: lang }); D.lang = lang;
+      document.querySelectorAll('[data-testid^="desk-lang-"]').forEach((b) => b.classList.toggle('on', b.dataset.testid === 'desk-lang-' + lang));
+      LL.toast({ en: 'LawAdvisor will answer in English', hi: 'LawAdvisor अब हिंदी में जवाब देगा', hinglish: 'LawAdvisor ab Hinglish mein jawab dega' }[lang]);
+    } catch (e) { LL.toast(e.message, 'err'); }
+  },
+
+  exportMsg(i) {
+    const D = LL.desk; const m = D.messages[i]; if (!m) return;
+    const q = D.messages.slice(0, i).reverse().find((x) => x.role === 'user');
+    D._exp = { title: q ? q.content.slice(0, 80) : 'LawAdvisor answer', items: q ? [q, m] : [m] };
+    LL.deskAct._exportModal('Download this answer');
+  },
+  exportChat() {
+    const D = LL.desk; const chat = D.chats.find((c) => c.id === D.chatId);
+    D._exp = { title: chat ? chat.title : 'LegalDesk chat', items: D.messages.slice() };
+    LL.deskAct._exportModal('Export this conversation');
+  },
+  _exportModal(title) {
+    LL.modal(title, `<div style="display:flex;flex-direction:column;gap:10px">
+      <button class="dk-exp" data-testid="desk-export-pdf" onclick="LL.deskAct.doExport('pdf')"><i data-lucide="file-text"></i><div><b>PDF</b><div style="font-size:12px;color:var(--ink-faint)">Best for sharing and printing</div></div></button>
+      <button class="dk-exp" data-testid="desk-export-word" onclick="LL.deskAct.doExport('word')"><i data-lucide="file-type"></i><div><b>Word document</b><div style="font-size:12px;color:var(--ink-faint)">Editable; best for Hindi text</div></div></button>
+      <button class="dk-exp" data-testid="desk-export-drive" onclick="LL.deskAct.doExport('drive')"><i data-lucide="hard-drive-upload"></i><div><b>Save to Google Drive</b><div style="font-size:12px;color:var(--ink-faint)">Downloads the file and opens your Drive so you can upload it</div></div></button>
+    </div>`, () => LL.icons());
+  },
+  doExport(kind) {
+    const exp = LL.desk._exp; if (!exp) return;
+    const name = 'LegalDesk-' + dkSlug(exp.title);
+    const hindi = exp.items.some((m) => /[\u0900-\u097F]/.test(m.content));
+    const asWord = kind === 'word' || hindi;
+    try { if (asWord) dkWord(name, exp.title, exp.items); else dkPdf(name, exp.title, exp.items); }
+    catch (e) { return LL.toast('Could not create the file', 'err'); }
+    if (hindi && kind !== 'word') LL.toast('Saved as a Word file so Hindi text displays correctly');
+    if (kind === 'drive') {
+      window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener');
+      LL.toast('File downloaded. In Google Drive, click New → File upload and choose it.');
+    } else if (!hindi || kind === 'word') LL.toast('Downloaded');
+    LL.closeModal();
   },
 
   copy(i) { const m = LL.desk.messages[i]; if (m) dkCopyText(m.content); },

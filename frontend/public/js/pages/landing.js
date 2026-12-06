@@ -5,7 +5,7 @@ LL.pages = LL.pages || {};
 LL.pages.landing = function () {
   const modules = [
     { key: 'learn', icon: 'graduation-cap', color: 'var(--learn)', name: 'LegalLearn', desc: 'Courses, Library & Instructor Studio — structured legal education with certificates.', live: true },
-    { key: 'connect', icon: 'users', color: 'var(--connect)', name: 'LegalConnect', desc: 'Professional networking, feed, connections, messaging and legal job postings.', live: false },
+    { key: 'connect', icon: 'users', color: 'var(--connect)', name: 'LegalConnect', desc: 'Professional networking, feed, connections, messaging and legal job postings.', live: true },
     { key: 'eyes', icon: 'newspaper', color: 'var(--eyes)', name: 'LegalEyes', desc: 'Live legal news & updates — judgments, legislation, tax, IP and more.', live: false },
     { key: 'desk', icon: 'scale', color: 'var(--desk)', name: 'LegalDesk', desc: 'AI legal intelligence — research, document summaries, grounded answers.', live: true },
   ];
@@ -40,11 +40,11 @@ LL.pages.landing = function () {
     <div class="center reveal" style="margin-bottom:44px">
       <span class="eyebrow">The Ecosystem</span>
       <h2 style="font-size:44px;margin-top:10px">Five modules, one seamless experience</h2>
-      <p class="muted" style="max-width:620px;margin:12px auto 0">Phase one delivers LegalLearn in full. The rest are on the way.</p>
+      <p class="muted" style="max-width:620px;margin:12px auto 0">LegalLearn, LegalConnect and LegalDesk are live now. LegalEyes is on the way.</p>
     </div>
     <div class="grid g4">
       ${modules.map((m) => `
-        <div class="card mod-card reveal">
+        <div class="card mod-card reveal" data-testid="landing-module-${m.key}" ${m.live ? `style="cursor:pointer" onclick="LL.go(LL.token() ? '#/${({ learn: 'learn', connect: 'connect/feed', desk: 'desk' })[m.key]}' : '#/register')"` : ''}>
           ${m.live ? '<span class="pill soon" style="background:rgba(23,165,116,.15);color:#4fd7a6">Live now</span>' : '<span class="badge badge-gray soon">Coming soon</span>'}
           <div class="mod-icon" style="background:${m.color}22;color:${m.color}"><i data-lucide="${m.icon}"></i></div>
           <h3>${m.name}</h3>

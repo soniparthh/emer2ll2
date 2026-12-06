@@ -58,6 +58,7 @@ LL.pages.book = async function (id) {
       <div style="display:flex;gap:10px;margin-top:22px">
         ${b.file_url ? `<button class="btn btn-gold" onclick="LL.viewer('${LL.esc(b.file_url)}','${LL.esc(b.title)}','pdf')" data-testid="book-read-viewer"><i data-lucide="book-open"></i>Read</button><a class="btn btn-ghost" href="${LL.esc(b.file_url)}" target="_blank"><i data-lucide="download"></i>Download</a>` : `<button class="btn btn-ghost" disabled>Reader unavailable</button>`}
         <button class="btn btn-ghost" onclick="LL.toggleBookmark('book','${b.id}',this)"><i data-lucide="bookmark"></i>Bookmark</button>
+        <button class="btn btn-ghost" data-testid="book-ask-desk" data-q="${LL.esc(`Give me an overview of "${b.title}"${b.author ? ' by ' + b.author : ''} from the LegalLens library: what it covers and why it matters for Indian law.`)}" onclick="LL.askDesk(this.dataset.q)"><i data-lucide="scale"></i>Ask LawAdvisor</button>
       </div>
     </div>
   </div>`, `<h1 style="font-size:20px"><a class="muted" href="#/library" style="font-size:14px"><i data-lucide="arrow-left" style="width:14px;height:14px;vertical-align:-1px"></i> Library</a></h1>`);

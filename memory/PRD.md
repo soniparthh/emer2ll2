@@ -87,3 +87,9 @@ Files: backend feedController.js (multi-image createPost, image_urls in listFeed
 - UI: #/desk — chat history (search/rename/delete), conversation with copy/copy chat/reuse/regenerate, My Documents (upload/status/attach/delete), empty state with 4 suggestions, disclaimer. Sidebar group, dashboard tile, landing marked live.
 - Verified by curl (a–f) + one UI run. Recovery: memory/LEGALDESK_RECOVERY_NOTE.md.
 - Backlog: streaming answers, source/citation cards, LegalEyes 'news' source_type, Hindi UI.
+
+## LegalDesk round 2 (built, curl + UI verified)
+- Course cards under answers (desk_messages.meta), language switch EN/HI/Hinglish (desk_prefs), export answer/chat as PDF/Word + "Save to Google Drive" (download then open Drive; Hindi exports as Word).
+- Ask LawAdvisor: dashboard widget + recent chats, lesson page, library book page (LL.askDesk). Landing: Connect + Desk live, cards clickable.
+- SuperAdmin: real jobs/posts counts, LegalDesk counts-only stats, Re-index knowledge button (POST /admin/desk/reindex), user detail desk/post/job counts.
+- Remaining: SuperAdmin sidebar LegalDesk module page; LegalConnect admin page still a placeholder; update LEGALDESK_RECOVERY_NOTE.md for round 2.

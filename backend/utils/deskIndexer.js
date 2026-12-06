@@ -58,6 +58,19 @@ async function indexBook(bookId) {
 }
 const removeBook = (id) => removeKnowledge('book', id);
 
+// Full backfill (used by scripts/index_knowledge.js and the SuperAdmin re-index button).
+async function indexAll() {
+  const LEGAL_REFS = require('./deskLegalRefs');
+  let legal = 0;
+  for (const [id, title, content] of LEGAL_REFS) legal += await upsertKnowledge('legal_ref', id, null, title, content);
+  const { data: courses } = await admin.from('courses').select('id, status');
+  for (const c of courses || []) await indexCourse(c.id);
+  const { data: books } = await admin.from('library_books').select('id');
+  for (const b of books || []) await indexBook(b.id);
+  const { count } = await admin.from('desk_knowledge').select('id', { count: 'exact', head: true });
+  return { legal_ref_chunks: legal, courses: (courses || []).length, published_courses: (courses || []).filter((c) => c.status === 'published').length, books: (books || []).length, rows: count || 0 };
+}
+
 // Hook wrapper: indexing failures must never break the original save.
 async function safe(label, fn) {
   try { await fn(); } catch (e) { console.error('[legaldesk-index]', label, e.message); }
@@ -115,6 +128,6 @@ async function removeUserDocs(userId) {
 
 module.exports = {
   DOC_BUCKET, DOC_TYPES, chunkText, upsertKnowledge, removeKnowledge,
-  indexCourse, indexLesson, removeLesson, removeCourse, indexBook, removeBook, safe,
+  indexCourse, indexLesson, removeLesson, removeCourse, indexBook, removeBook, indexAll, safe,
   processDocument, storeChunks, removeUserDocs,
 };

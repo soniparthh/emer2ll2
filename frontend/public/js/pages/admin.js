@@ -74,6 +74,16 @@ async function adminOverview() {
       ${card('newspaper', s.articles, 'LegalEyes Articles', 'var(--eyes)')}
       ${card('users-round', s.posts, 'LegalConnect Posts', 'var(--connect)')}
     </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap">
+      <h2 style="font-size:22px;margin:0">LegalDesk <span class="faint" style="font-size:13px;font-family:var(--sans)">usage counts only · chat and document content is private</span></h2>
+      <button class="btn btn-ghost btn-sm" data-testid="admin-desk-reindex" onclick="LL.admin.reindexDesk(this)"><i data-lucide="refresh-cw"></i>Re-index knowledge</button>
+    </div>
+    <div class="grid g4" style="margin-bottom:26px" data-testid="admin-desk-stats">
+      ${card('message-square-text', s.desk_chats, 'LegalDesk Chats', 'var(--desk)')}
+      ${card('sparkles', s.desk_questions_today, `Questions today (${s.desk_active_users_today || 0} users)`, 'var(--desk)')}
+      ${card('file-text', s.desk_documents, 'Uploaded Documents', 'var(--desk)')}
+      ${card('database', s.desk_knowledge, 'Knowledge Chunks', 'var(--desk)')}
+    </div>
     <h2 style="font-size:22px;margin-bottom:12px">Recent activity</h2>
     <div class="card card-pad">
       ${d.recent.length ? d.recent.map((r) => `<div class="kv"><span><b style="color:var(--ink)">${LL.esc(r.actor_name)}</b> · ${LL.esc(actionLabel(r.action))} ${r.detail && (r.detail.name || r.detail.title) ? `<span class="gold">${LL.esc(r.detail.name || r.detail.title)}</span>` : ''}</span><span class="faint" style="font-size:12px">${new Date(r.created_at).toLocaleString()}</span></div>`).join('') : '<div class="muted">No admin activity yet.</div>'}
@@ -180,6 +190,9 @@ async function adminUserDetail(id) {
         <div class="kv"><span>Certificates</span><b>${d.stats.certificates}</b></div>
         <div class="kv"><span>Messages sent</span><b>${d.metadata.messages_sent} <span class="faint">(content private)</span></b></div>
         <div class="kv"><span>LegalDesk chats</span><b>${d.metadata.legaldesk_chats} <span class="faint">(content private)</span></b></div>
+        <div class="kv"><span>LegalDesk documents</span><b>${d.metadata.legaldesk_documents || 0} <span class="faint">(content private)</span></b></div>
+        <div class="kv"><span>Feed posts</span><b>${d.metadata.posts || 0}</b></div>
+        <div class="kv"><span>Jobs posted</span><b>${d.metadata.jobs || 0}</b></div>
         ${d.courses.length ? `<h3 style="font-size:16px;margin:16px 0 6px">Instructor courses</h3>${d.courses.map((c) => `<div class="kv"><span>${LL.esc(c.title)} <span class="badge badge-gray">${c.status}</span></span><span style="display:flex;gap:8px"><button class="btn btn-ghost btn-sm" onclick="LL.admin.archiveCourse('${c.id}')">Archive</button><button class="btn btn-ghost btn-sm" style="color:#ef8f8f" onclick="LL.admin.deleteCourse('${c.id}')">Delete</button></span></div>`).join('')}` : ''}
       </div>
       <div class="card card-pad">
@@ -325,6 +338,12 @@ async function adminAudit() {
 
 // ---------- admin action helpers ----------
 LL.admin = {
+  async reindexDesk(btn) {
+    if (!confirm('Re-index LegalDesk knowledge from published courses, lessons, library books and legal references? This can take a minute.')) return;
+    btn.disabled = true; const old = btn.innerHTML; btn.innerHTML = 'Re-indexing…';
+    try { const r = await LL.post('/admin/desk/reindex'); LL.toast(`Re-indexed: ${r.rows} chunks (${r.published_courses} published courses, ${r.books} books)`); LL.router(); }
+    catch (e) { LL.toast(e.message, 'err'); btn.disabled = false; btn.innerHTML = old; }
+  },
   viewBook(i) { const b = (LL.state._books || [])[i]; if (!b) return; if (!b.file_url) { LL.toast('No PDF available for this book', 'err'); return; } LL.viewer(b.file_url, b.title, 'pdf'); },
   exportUsers() { const rows = (LL._exp.users || []).map((u) => ({ Name: u.full_name, Email: u.email, Username: u.username || '', Identity: LL.identityLabel(u.identity), Verification: u.verification_status || '', Status: u.is_banned ? 'Banned' : 'Active', Instructor: (u.is_instructor && u.instructor_status === 'approved') ? 'Yes' : 'No', Joined: new Date(u.created_at).toLocaleDateString() })); LL.exportCSV('legallens-users.csv', rows); },
   exportVerifs() { const rows = (LL._exp.verifs || []).map((v) => { const p = v.profiles || {}; return { Applicant: p.full_name, Email: p.email, Identity: LL.identityLabel(p.identity), Status: v.status, Updated: new Date(v.updated_at).toLocaleDateString() }; }); LL.exportCSV('legallens-verifications.csv', rows); },

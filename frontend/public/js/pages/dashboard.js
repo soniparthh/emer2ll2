@@ -47,6 +47,18 @@ LL.pages.dashboard = async function () {
       ${inst ? statCard('users', s.total_students, 'Total students', 'var(--desk)') : statCard('badge-check', LL.isVerified() ? 'Yes' : '—', 'Verified status', 'var(--green-bright)')}
     </div>
 
+    <div class="card card-pad" data-testid="dash-desk-widget" style="margin-bottom:34px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:26px;border-color:rgba(139,92,246,.3)">
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><div class="mod-icon" style="width:38px;height:38px;margin:0;background:rgba(139,92,246,.16);color:#B9A2FF"><i data-lucide="scale" style="width:18px;height:18px"></i></div><h2 style="font-size:22px;margin:0">Ask LawAdvisor</h2></div>
+        <p class="muted" style="margin:0 0 14px;font-size:14px">Your LegalDesk research assistant for Indian law: concepts, provisions, documents and course suggestions.</p>
+        <div style="display:flex;gap:8px"><input class="input" id="dash-desk-q" data-testid="dash-desk-input" maxlength="2000" placeholder="e.g. What is the difference between bail and anticipatory bail?" onkeydown="if(event.key==='Enter'&&this.value.trim())LL.askDesk(this.value)">
+          <button class="btn btn-gold" data-testid="dash-desk-ask" onclick="const v=LL.$('#dash-desk-q').value;if(v.trim())LL.askDesk(v)"><i data-lucide="send"></i>Ask</button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${['Explain Article 21 in simple words', 'What is an FIR?', 'Suggest courses to learn criminal law'].map((q) => `<button class="badge badge-gray" data-testid="dash-desk-chip" style="cursor:pointer;border:0" onclick="LL.askDesk(this.textContent)">${q}</button>`).join('')}</div>
+      </div>
+      <div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:14px">Recent LegalDesk chats</b><a class="gold" href="#/desk" style="font-size:13px" data-testid="dash-desk-open">Open LegalDesk →</a></div>
+        <div id="dash-desk-recent"><div class="muted" style="font-size:13px">Loading…</div></div></div>
+    </div>
+
     <h2 style="font-size:24px;margin-bottom:14px">Continue learning</h2>
     ${cont.length ? `<div class="grid g3" style="margin-bottom:34px">${cont.map((e) => {
       const c = e.courses || {};
@@ -72,6 +84,7 @@ LL.pages.dashboard = async function () {
         <h3 style="font-size:19px">${m[2]}</h3><p class="muted" style="font-size:13.5px">${m[3]}</p></div>`).join('')}
     </div>
   `, `<h1>Welcome, ${LL.esc((p.full_name || '').split(' ')[0])} ${LL.badgeVerify()}</h1><p class="muted">${LL.identityLabel(p.identity)}${inst ? ' · Instructor' : ''}</p>`);
+  if (LL.deskDashRecent) LL.deskDashRecent();
 };
 
 LL.pages.notifications = async function () {
