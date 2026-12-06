@@ -20,6 +20,7 @@ LL.adminShell = function (active, content, title) {
       ${link('legallearn', 'graduation-cap', 'LegalLearn')}
       ${link('legaleyes', 'newspaper', 'LegalEyes')}
       ${link('legalconnect', 'users-round', 'LegalConnect')}
+      ${link('legaldesk', 'scale', 'LegalDesk')}
       <div class="side-group">System</div>
       ${link('audit', 'scroll-text', 'Audit Log')}
       <div style="margin-top:auto">
@@ -45,7 +46,7 @@ LL.pages.admin = async function (sub) {
   const map = {
     '': adminOverview, 'users': adminUsers, 'verifications': adminVerifications,
     'instructors': adminInstructors, 'banned': adminBanned, 'legallearn': adminLegalLearn,
-    'legaleyes': adminLegalEyes, 'legalconnect': adminLegalConnect, 'audit': adminAudit, 'user': adminUserDetail,
+    'legaleyes': adminLegalEyes, 'legalconnect': adminLegalConnect, 'legaldesk': adminLegalDesk, 'audit': adminAudit, 'user': adminUserDetail,
   };
   (map[section] || adminOverview)(arg);
 };
@@ -315,6 +316,27 @@ function modulePlaceholder(active, title, icon, msg) {
 }
 function adminLegalEyes() { modulePlaceholder('legaleyes', 'LegalEyes', 'newspaper', 'Aggregated legal news & RSS source management is part of a later phase.'); }
 function adminLegalConnect() { modulePlaceholder('legalconnect', 'LegalConnect', 'users-round', 'Feed posts and job-listing moderation are part of a later phase.'); }
+
+// LegalDesk: usage counts only. Chat and document content is never available to SuperAdmin.
+async function adminLegalDesk() {
+  let s = {};
+  try { s = (await LL.get('/admin/stats')).stats; } catch (e) { LL.toast(e.message, 'err'); }
+  const card = (icon, val, label) => `<div class="card card-pad"><div class="mod-icon" style="width:42px;height:42px;background:rgba(139,92,246,.16);color:#B9A2FF;margin:0 0 10px"><i data-lucide="${icon}" style="width:19px;height:19px"></i></div>
+    <div style="font-family:var(--serif);font-size:30px;color:var(--gold-bright)">${val ?? 0}</div><div class="muted" style="font-size:13px">${label}</div></div>`;
+  LL.adminShell('legaldesk', `
+    <div class="grid g4" style="margin-bottom:22px" data-testid="admin-legaldesk-stats">
+      ${card('message-square-text', s.desk_chats, 'LegalDesk Chats')}
+      ${card('sparkles', s.desk_questions_today, `Questions today (${s.desk_active_users_today || 0} users)`)}
+      ${card('file-text', s.desk_documents, 'Uploaded Documents')}
+      ${card('database', s.desk_knowledge, 'Knowledge Chunks')}
+    </div>
+    <div class="card card-pad" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px">
+      <div><b>Platform knowledge</b><p class="muted" style="margin:4px 0 0;font-size:13.5px">Rebuild LawAdvisor's search data from published courses, lessons, library books and legal references. User chats and documents are not touched.</p></div>
+      <button class="btn btn-gold btn-sm" data-testid="admin-legaldesk-reindex" onclick="LL.admin.reindexDesk(this)"><i data-lucide="refresh-cw"></i>Re-index knowledge</button>
+    </div>
+    <div class="card card-pad muted" style="font-size:13.5px"><i data-lucide="lock" style="width:15px;height:15px;vertical-align:-2px"></i> Privacy: SuperAdmin sees usage counts only. LegalDesk chat messages and uploaded documents are private to each user and cannot be opened here.</div>
+  `, 'LegalDesk');
+}
 
 async function adminAudit() {
   const st = { action: '' };
